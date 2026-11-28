@@ -17,17 +17,7 @@ export type NearbyStore = {
 const STORE_API_BASE_URL =
   import.meta.env.VITE_STORE_API_BASE_URL?.trim() || "https://mac.kurl.kr:5001";
 
-/**
- * 키오스크 고정 현재 위치
- * https://map.naver.com/p/entry/coordinates/3yYKXZ,2y1Yrc?c=19.86,0,0,1,dh
- * (제주특별자치도 제주시 일도일동 1146-22)
- */
-export const KIOSK_FIXED_LOCATION = {
-  latitude: 33.5130889413149,
-  longitude: 126.527892733438,
-  /** 네이버 지도 축척 약 50m */
-  zoom: 17,
-} as const;
+export { KIOSK_FIXED_LOCATION } from "../data/kioskLocation";
 
 function normalizeNearbyResponse(payload: unknown): NearbyStore[] {
   if (Array.isArray(payload)) return payload as NearbyStore[];
