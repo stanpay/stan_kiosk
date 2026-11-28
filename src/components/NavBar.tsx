@@ -46,7 +46,7 @@ export default function NavBar() {
           end={"end" in item ? item.end : false}
           className={({ isActive }) =>
             [
-              "flex min-h-[5.2cqh] flex-col items-center justify-center rounded-[0.6cqw] px-[0.4cqw] py-[0.7cqh] text-center transition-colors",
+              "flex min-h-[5.2cqh] flex-col items-center justify-center rounded-[0.6cqw] px-[0.4cqw] py-[0.7cqh] text-center",
               isActive
                 ? "bg-slate-900 text-white shadow-sm"
                 : "bg-white/80 text-slate-700 hover:bg-white",

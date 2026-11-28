@@ -9,8 +9,10 @@ import {
   type Facility,
   type FacilityKind,
 } from "../data/facilities";
+import { useNaverMapZoom } from "../hooks/useNaverMapZoom";
 import { loadNaverMaps } from "../lib/naverMaps";
 import { KIOSK_FIXED_LOCATION } from "../services/stores";
+import MapZoomControls from "./MapZoomControls";
 
 type KindFilter = "all" | FacilityKind;
 
@@ -169,13 +171,18 @@ function FacilityPopup({
   );
 }
 
-export default function FacilityMapView() {
+export default function FacilityMapView({
+  active = true,
+}: {
+  active?: boolean;
+}) {
   const { language } = useLanguage();
   const mapContainerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<naver.maps.Map | null>(null);
   const markersRef = useRef<MarkerEntry[]>([]);
   const selectRef = useRef<(id: string) => void>(() => {});
   const visibleIdsRef = useRef<Set<string>>(new Set());
+  const centerRef = useRef<naver.maps.LatLng | null>(null);
 
   const [status, setStatus] = useState<"loading" | "ready" | "error">("loading");
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
@@ -227,6 +234,10 @@ export default function FacilityMapView() {
     styleMarkers(markersRef.current, null);
   };
   const isIdle = useCloseOnIdle(closePopup);
+  const { canZoomIn, canZoomOut, zoomIn, zoomOut } = useNaverMapZoom(
+    mapRef,
+    status === "ready",
+  );
 
   selectRef.current = (id: string) => {
     setSelectedId(id);
@@ -258,6 +269,23 @@ export default function FacilityMapView() {
     }
   }, [filtered, selectedId]);
 
+  // keep-alive로 다시 보일 때 타일·중심 보정
+  useEffect(() => {
+    if (!active || status !== "ready") return;
+    const map = mapRef.current;
+    const center = centerRef.current;
+    if (!map || !center || !window.naver?.maps) return;
+    const id = window.setTimeout(() => {
+      try {
+        window.naver!.maps.Event.trigger(map, "resize");
+        map.setCenter(center);
+      } catch {
+        /* ignore */
+      }
+    }, 80);
+    return () => window.clearTimeout(id);
+  }, [active, status]);
+
   useEffect(() => {
     let cancelled = false;
 
@@ -273,6 +301,7 @@ export default function FacilityMapView() {
           KIOSK_FIXED_LOCATION.latitude,
           KIOSK_FIXED_LOCATION.longitude,
         );
+        centerRef.current = center;
         const map = new naver.maps.Map(mapContainerRef.current, {
           center,
           zoom: KIOSK_FIXED_LOCATION.zoom,
@@ -360,12 +389,23 @@ export default function FacilityMapView() {
       });
       markersRef.current = [];
       mapRef.current = null;
+      centerRef.current = null;
     };
   }, [language]);
 
   return (
     <section className="relative flex h-full min-h-0 w-full flex-col overflow-hidden bg-slate-200">
-      <div ref={mapContainerRef} className="min-h-0 w-full flex-1" />
+      <div className="relative min-h-0 w-full flex-1">
+        <div ref={mapContainerRef} className="h-full w-full" />
+        {status === "ready" ? (
+          <MapZoomControls
+            onZoomIn={zoomIn}
+            onZoomOut={zoomOut}
+            canZoomIn={canZoomIn}
+            canZoomOut={canZoomOut}
+          />
+        ) : null}
+      </div>
 
       {status === "loading" && (
         <div className="pointer-events-none absolute inset-0 flex items-center justify-center bg-slate-100/70 text-[2cqh] font-medium text-slate-700">

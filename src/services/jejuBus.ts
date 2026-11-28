@@ -143,11 +143,43 @@ export function mapArrivalsToRoutes(
   return byRoute;
 }
 
-export async function fetchDongmunBusArrivals(): Promise<BusArrivalsByStop> {
+async function loadDongmunBusArrivals(): Promise<BusArrivalsByStop> {
   const routeNumById = await getRouteNumById();
   const [north, south] = await Promise.all([
     fetchArrivalsForStation(BUS_STOPS.north.id, routeNumById),
     fetchArrivalsForStation(BUS_STOPS.south.id, routeNumById),
   ]);
   return { north, south };
+}
+
+let busArrivalsPromise: Promise<BusArrivalsByStop> | null = null;
+let busArrivalsCache: BusArrivalsByStop | null = null;
+
+/** 앱 시작 시 미리 호출 — 동일 Promise/캐시를 재사용 */
+export function prefetchDongmunBusArrivals(): Promise<BusArrivalsByStop> {
+  if (!busArrivalsPromise) {
+    busArrivalsPromise = loadDongmunBusArrivals()
+      .then((data) => {
+        busArrivalsCache = data;
+        return data;
+      })
+      .catch((err) => {
+        busArrivalsPromise = null;
+        throw err;
+      });
+  }
+  return busArrivalsPromise;
+}
+
+export function getCachedDongmunBusArrivals(): BusArrivalsByStop | null {
+  return busArrivalsCache;
+}
+
+export async function fetchDongmunBusArrivals(
+  options?: { force?: boolean },
+): Promise<BusArrivalsByStop> {
+  if (options?.force) {
+    busArrivalsPromise = null;
+  }
+  return prefetchDongmunBusArrivals();
 }

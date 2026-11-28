@@ -18,9 +18,13 @@ import {
 } from "../data/transportTaxi";
 import {
   fetchDongmunBusArrivals,
+  getCachedDongmunBusArrivals,
   mapArrivalsToRoutes,
 } from "../services/jejuBus";
-import { fetchTaxiEtas } from "../services/kakaoTaxiEta";
+import {
+  fetchTaxiEtas,
+  getCachedTaxiEtas,
+} from "../services/kakaoTaxiEta";
 
 type TransportTab = "bus" | "taxi";
 
@@ -51,7 +55,7 @@ function LiveBadge({ label }: { label: string }) {
   );
 }
 
-export default function TransportPage() {
+export default function TransportPage({ active = true }: { active?: boolean }) {
   const { language } = useLanguage();
   const [tab, setTab] = useState<TransportTab>("bus");
 
@@ -59,9 +63,9 @@ export default function TransportPage() {
     <section className="flex h-full min-h-0 w-full flex-col gap-[1cqh]">
       <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-[0.9cqw] bg-white ring-1 ring-slate-200/80">
         {tab === "bus" ? (
-          <BusPanel language={language} />
+          <BusPanel language={language} active={active} />
         ) : (
-          <TaxiPanel language={language} />
+          <TaxiPanel language={language} active={active} />
         )}
       </div>
 
@@ -95,34 +99,59 @@ export default function TransportPage() {
   );
 }
 
-function BusPanel({ language }: { language: LanguageCode }) {
-  const [northEta, setNorthEta] = useState<Record<string, number>>({});
-  const [southEta, setSouthEta] = useState<Record<string, number>>({});
-  const [loading, setLoading] = useState(true);
+function BusPanel({
+  language,
+  active,
+}: {
+  language: LanguageCode;
+  active: boolean;
+}) {
+  const cached = getCachedDongmunBusArrivals();
+  const [northEta, setNorthEta] = useState<Record<string, number>>(() =>
+    cached ? mapArrivalsToRoutes(cached.north.arrivals) : {},
+  );
+  const [southEta, setSouthEta] = useState<Record<string, number>>(() =>
+    cached ? mapArrivalsToRoutes(cached.south.arrivals) : {},
+  );
+  const [loading, setLoading] = useState(() => !cached);
 
   useEffect(() => {
     let cancelled = false;
 
-    const load = async () => {
+    const apply = (
+      data: NonNullable<ReturnType<typeof getCachedDongmunBusArrivals>>,
+    ) => {
+      setNorthEta(mapArrivalsToRoutes(data.north.arrivals));
+      setSouthEta(mapArrivalsToRoutes(data.south.arrivals));
+      setLoading(false);
+    };
+
+    const load = async (force: boolean) => {
       try {
-        const data = await fetchDongmunBusArrivals();
+        const data = await fetchDongmunBusArrivals(
+          force ? { force: true } : undefined,
+        );
         if (cancelled) return;
-        setNorthEta(mapArrivalsToRoutes(data.north.arrivals));
-        setSouthEta(mapArrivalsToRoutes(data.south.arrivals));
-        setLoading(false);
+        apply(data);
       } catch {
         if (cancelled) return;
         setLoading(false);
       }
     };
 
-    void load();
-    const id = window.setInterval(() => void load(), BUS_REFRESH_MS);
+    void load(false);
+    if (!active) {
+      return () => {
+        cancelled = true;
+      };
+    }
+
+    const id = window.setInterval(() => void load(true), BUS_REFRESH_MS);
     return () => {
       cancelled = true;
       window.clearInterval(id);
     };
-  }, []);
+  }, [active]);
 
   return (
     <div className="flex h-full min-h-0 flex-col gap-[0.6cqh] overflow-hidden p-[0.9cqw]">
@@ -218,30 +247,45 @@ function BusPanel({ language }: { language: LanguageCode }) {
   );
 }
 
-function TaxiPanel({ language }: { language: LanguageCode }) {
+function taxiResultsToLive(
+  results: NonNullable<ReturnType<typeof getCachedTaxiEtas>>,
+): Record<string, { durationMin: number | null; fareWon: number | null }> {
+  const next: Record<
+    string,
+    { durationMin: number | null; fareWon: number | null }
+  > = {};
+  for (const item of results) {
+    next[item.key] = {
+      durationMin: item.durationMin,
+      fareWon: item.fareWon,
+    };
+  }
+  return next;
+}
+
+function TaxiPanel({
+  language,
+  active,
+}: {
+  language: LanguageCode;
+  active: boolean;
+}) {
+  const cached = getCachedTaxiEtas();
   const [live, setLive] = useState<
     Record<string, { durationMin: number | null; fareWon: number | null }>
-  >({});
-  const [loading, setLoading] = useState(true);
+  >(() => (cached ? taxiResultsToLive(cached) : {}));
+  const [loading, setLoading] = useState(() => !cached);
 
   useEffect(() => {
     let cancelled = false;
 
-    const load = async () => {
+    const load = async (force: boolean) => {
       try {
-        const results = await fetchTaxiEtas();
+        const results = await fetchTaxiEtas(
+          force ? { force: true } : undefined,
+        );
         if (cancelled) return;
-        const next: Record<
-          string,
-          { durationMin: number | null; fareWon: number | null }
-        > = {};
-        for (const item of results) {
-          next[item.key] = {
-            durationMin: item.durationMin,
-            fareWon: item.fareWon,
-          };
-        }
-        setLive(next);
+        setLive(taxiResultsToLive(results));
         setLoading(false);
       } catch {
         if (cancelled) return;
@@ -249,13 +293,19 @@ function TaxiPanel({ language }: { language: LanguageCode }) {
       }
     };
 
-    void load();
-    const id = window.setInterval(() => void load(), TAXI_REFRESH_MS);
+    void load(false);
+    if (!active) {
+      return () => {
+        cancelled = true;
+      };
+    }
+
+    const id = window.setInterval(() => void load(true), TAXI_REFRESH_MS);
     return () => {
       cancelled = true;
       window.clearInterval(id);
     };
-  }, []);
+  }, [active]);
 
   return (
     <div className="flex h-full min-h-0 flex-col gap-[0.6cqh] overflow-hidden p-[0.9cqw]">

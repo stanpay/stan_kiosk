@@ -21,8 +21,11 @@ function resolveLanguage(preferred?: string): string {
 }
 
 let naverLoaded = false;
+let naverLoadPromise: Promise<void> | null = null;
+let naverLoadedLanguage: string | null = null;
+let naverLoadingLanguage: string | null = null;
 
-export async function loadNaverMaps(preferredLanguage?: string): Promise<void> {
+async function loadNaverMapsOnce(preferredLanguage?: string): Promise<void> {
   if (typeof window === "undefined") throw new Error("Window is undefined");
 
   const clientId = getNaverMapClientId();
@@ -40,10 +43,13 @@ export async function loadNaverMaps(preferredLanguage?: string): Promise<void> {
     existing.remove();
     delete window.naver;
     naverLoaded = false;
+    naverLoadedLanguage = null;
     existing = null;
   }
 
-  if (window.naver?.maps && naverLoaded) return;
+  if (window.naver?.maps && naverLoaded && naverLoadedLanguage === language) {
+    return;
+  }
 
   if (!existing || existing.src !== scriptUrl) {
     await new Promise<void>((resolve, reject) => {
@@ -77,4 +83,28 @@ export async function loadNaverMaps(preferredLanguage?: string): Promise<void> {
   }
   if (!window.naver?.maps) throw new Error("Naver Maps SDK 초기화 실패");
   naverLoaded = true;
+  naverLoadedLanguage = language;
+}
+
+export async function loadNaverMaps(preferredLanguage?: string): Promise<void> {
+  const language = resolveLanguage(preferredLanguage);
+  if (window.naver?.maps && naverLoaded && naverLoadedLanguage === language) {
+    return;
+  }
+  if (naverLoadPromise && naverLoadingLanguage === language) {
+    return naverLoadPromise;
+  }
+
+  naverLoadingLanguage = language;
+  naverLoadPromise = loadNaverMapsOnce(preferredLanguage).catch((err) => {
+    naverLoadPromise = null;
+    naverLoadingLanguage = null;
+    throw err;
+  });
+  return naverLoadPromise;
+}
+
+/** 앱 시작 시 미리 호출 — 지도 페이지 진입 전 SDK 준비 */
+export function prefetchNaverMaps(preferredLanguage?: string): Promise<void> {
+  return loadNaverMaps(preferredLanguage);
 }

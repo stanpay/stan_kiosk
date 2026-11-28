@@ -44,6 +44,7 @@ declare namespace naver.maps {
     getProjection(): Projection;
     getBounds(): LatLngBounds;
     getMaxZoom(): number;
+    getMinZoom(): number;
     getSize(): { width: number; height: number };
     fitBounds(bounds: LatLngBounds, options?: unknown): void;
     morph(latlng: LatLng, zoom?: number, transition?: unknown): void;

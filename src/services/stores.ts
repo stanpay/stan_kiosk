@@ -32,10 +32,22 @@ function normalizeNearbyResponse(payload: unknown): NearbyStore[] {
   return [];
 }
 
-export async function getNearbyStores(
+function nearbyCacheKey(
   latitude: number,
   longitude: number,
-  radius = 2000,
+  radius: number,
+): string {
+  return `${latitude},${longitude},${radius}`;
+}
+
+let nearbyPromise: Promise<NearbyStore[]> | null = null;
+let nearbyCache: NearbyStore[] | null = null;
+let nearbyCacheKeyValue: string | null = null;
+
+async function fetchNearbyStores(
+  latitude: number,
+  longitude: number,
+  radius: number,
 ): Promise<NearbyStore[]> {
   const response = await fetch(
     `${STORE_API_BASE_URL}/nearby/${latitude}/${longitude}?radius=${radius}`,
@@ -44,6 +56,48 @@ export async function getNearbyStores(
     throw new Error(`매장 API 실패: ${response.status}`);
   }
   return normalizeNearbyResponse(await response.json());
+}
+
+/** 앱 시작 시 미리 호출 — 동일 Promise/캐시를 재사용 */
+export function prefetchNearbyStores(
+  latitude: number,
+  longitude: number,
+  radius = 2000,
+): Promise<NearbyStore[]> {
+  const key = nearbyCacheKey(latitude, longitude, radius);
+  if (nearbyPromise && nearbyCacheKeyValue === key) return nearbyPromise;
+
+  nearbyCacheKeyValue = key;
+  nearbyPromise = fetchNearbyStores(latitude, longitude, radius)
+    .then((stores) => {
+      nearbyCache = stores;
+      return stores;
+    })
+    .catch((err) => {
+      nearbyPromise = null;
+      nearbyCacheKeyValue = null;
+      throw err;
+    });
+  return nearbyPromise;
+}
+
+export function getCachedNearbyStores(
+  latitude: number,
+  longitude: number,
+  radius = 2000,
+): NearbyStore[] | null {
+  if (nearbyCacheKeyValue !== nearbyCacheKey(latitude, longitude, radius)) {
+    return null;
+  }
+  return nearbyCache;
+}
+
+export async function getNearbyStores(
+  latitude: number,
+  longitude: number,
+  radius = 2000,
+): Promise<NearbyStore[]> {
+  return prefetchNearbyStores(latitude, longitude, radius);
 }
 
 export function getStoreRedirectUrl(storeId: string | number): string {

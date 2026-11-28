@@ -14,6 +14,10 @@ import {
   getNearbyStores,
   type NearbyStore,
 } from "../services/stores";
+import { useNaverMapZoom } from "../hooks/useNaverMapZoom";
+import FitMarqueeText from "./FitMarqueeText";
+import MapZoomControls from "./MapZoomControls";
+import ScrollArrowControls from "./ScrollArrowControls";
 import StoreFilterBar from "./StoreFilterBar";
 import StorePinPopup from "./StorePinPopup";
 
@@ -119,7 +123,7 @@ function styleMarkers(entries: MarkerEntry[], selectedId: number | null) {
   });
 }
 
-export default function StoreMapView() {
+export default function StoreMapView({ active = true }: { active?: boolean }) {
   const { language } = useLanguage();
   const mapContainerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<naver.maps.Map | null>(null);
@@ -127,6 +131,7 @@ export default function StoreMapView() {
   const listRef = useRef<HTMLDivElement>(null);
   const selectRef = useRef<(id: number) => void>(() => {});
   const visibleIdsRef = useRef<Set<number>>(new Set());
+  const centerRef = useRef<naver.maps.LatLng | null>(null);
 
   const [status, setStatus] = useState<"loading" | "ready" | "error">("loading");
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
@@ -167,6 +172,10 @@ export default function StoreMapView() {
     styleMarkers(markersRef.current, null);
   };
   const isIdle = useCloseOnIdle(closePopup);
+  const { canZoomIn, canZoomOut, zoomIn, zoomOut } = useNaverMapZoom(
+    mapRef,
+    status === "ready",
+  );
 
   selectRef.current = (id: number) => {
     setSelectedId(id);
@@ -200,6 +209,23 @@ export default function StoreMapView() {
     }
   }, [filteredStores, selectedId]);
 
+  // keep-alive로 다시 보일 때 타일·중심 보정
+  useEffect(() => {
+    if (!active || status !== "ready") return;
+    const map = mapRef.current;
+    const center = centerRef.current;
+    if (!map || !center || !window.naver?.maps) return;
+    const id = window.setTimeout(() => {
+      try {
+        window.naver!.maps.Event.trigger(map, "resize");
+        frameCurrentLocationBottomRight(map, center);
+      } catch {
+        /* ignore */
+      }
+    }, 80);
+    return () => window.clearTimeout(id);
+  }, [active, status]);
+
   useEffect(() => {
     let cancelled = false;
 
@@ -215,6 +241,7 @@ export default function StoreMapView() {
           KIOSK_FIXED_LOCATION.latitude,
           KIOSK_FIXED_LOCATION.longitude,
         );
+        centerRef.current = center;
         const map = new naver.maps.Map(mapContainerRef.current, {
           center,
           zoom: STORE_MAP_ZOOM,
@@ -311,12 +338,23 @@ export default function StoreMapView() {
       });
       markersRef.current = [];
       mapRef.current = null;
+      centerRef.current = null;
     };
   }, [language]);
 
   return (
     <section className="relative flex h-full min-h-0 w-full flex-col overflow-hidden bg-slate-200">
-      <div ref={mapContainerRef} className="min-h-0 w-full flex-1" />
+      <div className="relative min-h-0 w-full flex-1">
+        <div ref={mapContainerRef} className="h-full w-full" />
+        {status === "ready" ? (
+          <MapZoomControls
+            onZoomIn={zoomIn}
+            onZoomOut={zoomOut}
+            canZoomIn={canZoomIn}
+            canZoomOut={canZoomOut}
+          />
+        ) : null}
+      </div>
 
       {status === "loading" && (
         <div className="pointer-events-none absolute inset-0 flex items-center justify-center bg-slate-100/70 text-[2cqh] font-medium text-slate-700">
@@ -356,51 +394,59 @@ export default function StoreMapView() {
           <span className="text-[1.35cqh] text-slate-500">현재 위치 기준 2km</span>
         </div>
 
-        <div
-          ref={listRef}
-          className="flex min-h-0 flex-1 gap-[1.4cqw] overflow-x-auto overflow-y-hidden px-[2.2cqw] pb-[1.2cqh]"
-        >
-          {filteredStores.map((store) => {
-            const selected = store.id === selectedId;
-            return (
-              <button
-                key={store.id}
-                type="button"
-                data-store-card={store.id}
-                onClick={() => selectRef.current(store.id)}
-                className={[
-                  "flex h-full w-[42cqw] shrink-0 flex-col overflow-hidden rounded-[1.2cqw] border text-left transition-colors",
-                  selected
-                    ? "border-orange-500 bg-orange-50 shadow-md"
-                    : "border-slate-200 bg-white",
-                ].join(" ")}
-              >
-                <div className="relative h-[58%] w-full shrink-0 overflow-hidden bg-slate-100">
-                  {store.image_url ? (
-                    <img
-                      src={store.image_url}
-                      alt=""
-                      className="absolute inset-0 h-full w-full object-cover"
-                      loading="lazy"
-                    />
-                  ) : (
-                    <div className="flex h-full items-center justify-center text-[1.5cqh] text-slate-400">
-                      No Image
-                    </div>
-                  )}
-                </div>
-                <div className="flex min-h-0 flex-1 flex-col justify-center gap-[0.3cqh] px-[1.4cqw] py-[0.8cqh]">
-                  <p className="line-clamp-2 text-[1.7cqh] font-bold leading-snug text-slate-900">
-                    {store.name}
-                  </p>
-                  <p className="truncate text-[1.35cqh] text-slate-500">
-                    {store.distance}
-                    {store.category ? ` · ${store.category}` : ""}
-                  </p>
-                </div>
-              </button>
-            );
-          })}
+        <div className="relative min-h-0 flex-1">
+          <div
+            ref={listRef}
+            className="flex h-full min-h-0 gap-[1.4cqw] overflow-x-auto overflow-y-hidden px-[2.2cqw] pb-[1.2cqh] [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+          >
+            {filteredStores.map((store) => {
+              const selected = store.id === selectedId;
+              return (
+                <button
+                  key={store.id}
+                  type="button"
+                  data-store-card={store.id}
+                  onClick={() => selectRef.current(store.id)}
+                  className={[
+                    // 뷰포트에 카드 2장이 딱 들어가도록 (갭 1.4cqw 반영)
+                    "flex h-full w-[calc((100%-1.4cqw)/2)] shrink-0 flex-col overflow-hidden rounded-[1.2cqw] border text-left transition-colors",
+                    selected
+                      ? "border-orange-500 bg-orange-50 shadow-md"
+                      : "border-slate-200 bg-white",
+                  ].join(" ")}
+                >
+                  <div className="relative h-[58%] w-full shrink-0 overflow-hidden bg-slate-100">
+                    {store.image_url ? (
+                      <img
+                        src={store.image_url}
+                        alt=""
+                        className="absolute inset-0 h-full w-full object-cover"
+                        loading="lazy"
+                      />
+                    ) : (
+                      <div className="flex h-full items-center justify-center text-[1.5cqh] text-slate-400">
+                        No Image
+                      </div>
+                    )}
+                  </div>
+                  <div className="flex min-h-0 flex-1 flex-col justify-center gap-[0.3cqh] px-[1.4cqw] py-[0.8cqh]">
+                    <FitMarqueeText text={store.name} />
+                    <p className="truncate text-[1.35cqh] text-slate-500">
+                      {store.distance}
+                      {store.category ? ` · ${store.category}` : ""}
+                    </p>
+                  </div>
+                </button>
+              );
+            })}
+          </div>
+          <ScrollArrowControls
+            scrollRef={listRef}
+            axis="x"
+            step="item"
+            stepCount={2}
+            deps={[filteredStores.length]}
+          />
         </div>
       </div>
     </section>

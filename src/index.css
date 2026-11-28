@@ -31,3 +31,23 @@ body,
   width: min(100vw, calc(100vh * 9 / 16));
   height: min(100vh, calc(100vw * 16 / 9));
 }
+
+/* stan.ai.kr 동일: 한 줄 넘침 시 좌→우 마키 */
+.marquee-on-overflow {
+  display: inline-block;
+  max-width: none;
+  white-space: nowrap;
+  will-change: transform;
+  animation: marquee-x 3s linear infinite;
+}
+
+@keyframes marquee-x {
+  0%,
+  12% {
+    transform: translateX(0);
+  }
+  45%,
+  100% {
+    transform: translateX(calc(-1 * var(--marquee-distance, 0px)));
+  }
+}

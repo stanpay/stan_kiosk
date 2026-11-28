@@ -1,6 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import FitMarqueeText from "../components/FitMarqueeText";
 import JejuTourismMap from "../components/JejuTourismMap";
+import ScrollArrowControls from "../components/ScrollArrowControls";
 import TourismSpotPopup from "../components/TourismSpotPopup";
+
+const SPOT_TITLE_FONT_STEPS_CQH = [1.85, 1.65, 1.45, 1.25] as const;
 import { useCloseOnIdle } from "../contexts/IdleContext";
 import { useLanguage } from "../contexts/LanguageContext";
 import {
@@ -48,8 +52,11 @@ function SpotCard({
         </div>
 
         <div className="flex min-h-0 flex-1 flex-col gap-[0.3cqh] px-[1cqw] py-[0.85cqh]">
-          <h3 className="line-clamp-2 text-[1.85cqh] font-bold leading-snug text-slate-900">
-            {spot.title}
+          <h3 className="min-w-0">
+            <FitMarqueeText
+              text={spot.title}
+              fontStepsCqh={SPOT_TITLE_FONT_STEPS_CQH}
+            />
           </h3>
           {spot.introduction ? (
             <p className="line-clamp-2 text-[1.2cqh] leading-snug text-slate-500">
@@ -73,7 +80,11 @@ function SpotCard({
   );
 }
 
-export default function TourismPage() {
+export default function TourismPage({
+  active: _active = true,
+}: {
+  active?: boolean;
+}) {
   const { language } = useLanguage();
   const cached = getCachedVisitJejuTopSpots();
   const [selectedId, setSelectedId] = useState<TourismRegionId | null>("jeju-si");
@@ -87,7 +98,11 @@ export default function TourismPage() {
   const isIdle = useCloseOnIdle(() => setSelectedSpot(null));
 
   useEffect(() => {
-    if (cached) return;
+    if (cached) {
+      setSpotsByRegion(cached.byRegion);
+      setLoading(false);
+      return;
+    }
     let cancelled = false;
     fetchVisitJejuTopSpots()
       .then((result) => {
@@ -145,39 +160,47 @@ export default function TourismPage() {
           </p>
         </div>
 
-        <div
-          ref={listRef}
-          className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-[1cqw] pb-[1.2cqh]"
-        >
-          {loading ? (
-            <p className="flex min-h-[14cqh] items-center justify-center text-[1.45cqh] text-slate-400">
-              관광지 불러오는 중…
-            </p>
-          ) : loadError ? (
-            <p className="flex min-h-[14cqh] items-center justify-center text-[1.45cqh] text-slate-500">
-              관광지 목록을 불러오지 못했습니다
-            </p>
-          ) : !selectedId ? (
-            <div className="flex min-h-[14cqh] flex-col items-center justify-center text-center">
-              <p className="text-[1.55cqh] font-bold text-slate-800">
-                {TOURISM_HINT[language]}
+        <div className="relative min-h-0 flex-1">
+          <div
+            ref={listRef}
+            className="h-full min-h-0 overflow-y-auto overscroll-contain px-[1cqw] pb-[1.2cqh] [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+          >
+            {loading ? (
+              <p className="flex min-h-[14cqh] items-center justify-center text-[1.45cqh] text-slate-400">
+                관광지 불러오는 중…
               </p>
-            </div>
-          ) : spots.length === 0 ? (
-            <p className="flex min-h-[14cqh] items-center justify-center text-[1.45cqh] text-slate-500">
-              {regionLabel} — 좋아요 상위 200위 내 관광지가 없습니다
-            </p>
-          ) : (
-            <ul className="grid grid-cols-2 gap-[1cqw]">
-              {spots.map((spot) => (
-                <SpotCard
-                  key={spot.contentsid}
-                  spot={spot}
-                  onSelect={setSelectedSpot}
-                />
-              ))}
-            </ul>
-          )}
+            ) : loadError ? (
+              <p className="flex min-h-[14cqh] items-center justify-center text-[1.45cqh] text-slate-500">
+                관광지 목록을 불러오지 못했습니다
+              </p>
+            ) : !selectedId ? (
+              <div className="flex min-h-[14cqh] flex-col items-center justify-center text-center">
+                <p className="text-[1.55cqh] font-bold text-slate-800">
+                  {TOURISM_HINT[language]}
+                </p>
+              </div>
+            ) : spots.length === 0 ? (
+              <p className="flex min-h-[14cqh] items-center justify-center text-[1.45cqh] text-slate-500">
+                {regionLabel} — 좋아요 상위 200위 내 관광지가 없습니다
+              </p>
+            ) : (
+              <ul className="grid grid-cols-2 gap-[1cqw]">
+                {spots.map((spot) => (
+                  <SpotCard
+                    key={spot.contentsid}
+                    spot={spot}
+                    onSelect={setSelectedSpot}
+                  />
+                ))}
+              </ul>
+            )}
+          </div>
+          <ScrollArrowControls
+            scrollRef={listRef}
+            axis="y"
+            step="item"
+            deps={[selectedId, spots.length, loading]}
+          />
         </div>
       </div>
 
