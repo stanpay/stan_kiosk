@@ -144,7 +144,7 @@ function BusPanel({ language }: { language: LanguageCode }) {
       </div>
 
       <div className="min-h-0 flex-1 overflow-hidden">
-        <table className="h-full w-full table-fixed border-collapse text-left text-[1.1cqh] leading-tight text-slate-800 [&_th]:overflow-hidden [&_td]:overflow-hidden">
+        <table className="h-full w-full table-fixed border-collapse text-center text-[1.1cqh] leading-tight text-slate-800 [&_th]:overflow-hidden [&_th]:align-middle [&_td]:overflow-hidden [&_td]:align-middle">
           <colgroup>
             <col className="w-[16%]" />
             <col className="w-[48%]" />
@@ -159,11 +159,11 @@ function BusPanel({ language }: { language: LanguageCode }) {
               <th className="px-[0.35cqw] py-[0.5cqh] font-semibold">
                 {BUS_HEADERS.stops[language]}
               </th>
-              <th className="px-[0.3cqw] py-[0.4cqh] text-center font-semibold leading-tight">
+              <th className="px-[0.3cqw] py-[0.4cqh] font-semibold leading-tight">
                 {BUS_HEADERS.northEta[language]}
                 <LiveBadge label={BUS_HEADERS.live[language]} />
               </th>
-              <th className="px-[0.3cqw] py-[0.4cqh] text-center font-semibold leading-tight">
+              <th className="px-[0.3cqw] py-[0.4cqh] font-semibold leading-tight">
                 {BUS_HEADERS.southEta[language]}
                 <LiveBadge label={BUS_HEADERS.live[language]} />
               </th>
@@ -182,7 +182,7 @@ function BusPanel({ language }: { language: LanguageCode }) {
                   className={zebra ? "bg-white" : "bg-slate-50"}
                 >
                   <td className="px-[0.3cqw] py-[0.15cqh] font-semibold">
-                    <span className="inline-flex max-w-full items-center gap-[0.2cqw]">
+                    <span className="inline-flex max-w-full items-center justify-center gap-[0.2cqw]">
                       <span
                         className="inline-flex h-[1.3cqh] w-[1.3cqh] shrink-0 items-center justify-center rounded-full text-[0.65cqh] font-bold text-white"
                         style={{ backgroundColor: BUS_TYPE_COLOR[row.type] }}
@@ -197,15 +197,15 @@ function BusPanel({ language }: { language: LanguageCode }) {
                   {row.stopsRowSpan > 0 ? (
                     <td
                       rowSpan={row.stopsRowSpan}
-                      className="px-[0.45cqw] py-[0.2cqh] text-[1.05cqh] leading-snug break-keep align-middle"
+                      className="px-[0.45cqw] py-[0.2cqh] text-[1.05cqh] leading-snug break-keep"
                     >
                       {row.stops[language]}
                     </td>
                   ) : null}
-                  <td className="px-[0.3cqw] py-[0.2cqh] text-center text-[1.25cqh] font-semibold text-teal-700">
+                  <td className="px-[0.3cqw] py-[0.2cqh] text-[1.25cqh] font-semibold text-teal-700">
                     {loading ? "…" : formatBusEta(northEta[row.id], language)}
                   </td>
-                  <td className="px-[0.3cqw] py-[0.2cqh] text-center text-[1.25cqh] font-semibold text-teal-700">
+                  <td className="px-[0.3cqw] py-[0.2cqh] text-[1.25cqh] font-semibold text-teal-700">
                     {loading ? "…" : formatBusEta(southEta[row.id], language)}
                   </td>
                 </tr>
@@ -269,7 +269,7 @@ function TaxiPanel({ language }: { language: LanguageCode }) {
       </div>
 
       <div className="min-h-0 flex-1 overflow-hidden">
-        <table className="h-full w-full table-fixed border-collapse text-[1.35cqh] leading-tight text-slate-800">
+        <table className="h-full w-full table-fixed border-collapse text-center text-[1.35cqh] leading-tight text-slate-800 [&_th]:align-middle [&_td]:align-middle">
           <colgroup>
             <col className="w-[40%]" />
             <col className="w-[30%]" />
@@ -277,14 +277,14 @@ function TaxiPanel({ language }: { language: LanguageCode }) {
           </colgroup>
           <thead>
             <tr className={HEADER_TEAL}>
-              <th className="px-[1cqw] py-[0.7cqh] text-left font-semibold align-middle">
+              <th className="px-[1cqw] py-[0.7cqh] font-semibold">
                 {TAXI_COPY.destination[language]}
               </th>
-              <th className="px-[0.6cqw] py-[0.55cqh] text-center font-semibold leading-tight align-middle">
+              <th className="px-[0.6cqw] py-[0.55cqh] font-semibold leading-tight">
                 {TAXI_COPY.fare[language]}
                 <LiveBadge label={TAXI_COPY.live[language]} />
               </th>
-              <th className="px-[0.6cqw] py-[0.55cqh] text-center font-semibold leading-tight align-middle">
+              <th className="px-[0.6cqw] py-[0.55cqh] font-semibold leading-tight">
                 {TAXI_COPY.duration[language]}
                 <LiveBadge label={TAXI_COPY.live[language]} />
               </th>
@@ -312,13 +312,13 @@ function TaxiPanel({ language }: { language: LanguageCode }) {
                   key={row.id}
                   className={index % 2 === 0 ? "bg-slate-50" : "bg-white"}
                 >
-                  <td className="px-[1cqw] py-[0.55cqh] text-left text-[1.45cqh] font-semibold break-keep align-middle">
+                  <td className="px-[1cqw] py-[0.55cqh] text-[1.45cqh] font-semibold break-keep">
                     {row.name[language]}
                   </td>
-                  <td className="whitespace-nowrap px-[0.6cqw] py-[0.55cqh] text-center align-middle text-[1.85cqh] font-semibold tabular-nums">
+                  <td className="whitespace-nowrap px-[0.6cqw] py-[0.55cqh] text-[1.85cqh] font-semibold tabular-nums">
                     {fare}
                   </td>
-                  <td className="whitespace-nowrap px-[0.6cqw] py-[0.55cqh] text-center align-middle text-[1.85cqh] font-semibold tabular-nums text-teal-700">
+                  <td className="whitespace-nowrap px-[0.6cqw] py-[0.55cqh] text-[1.85cqh] font-semibold tabular-nums text-teal-700">
                     {duration}
                   </td>
                 </tr>
