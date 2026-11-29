@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import QRCode from "qrcode";
 import { useCloseOnIdle } from "../contexts/IdleContext";
 import { useLanguage } from "../contexts/LanguageContext";
 import type { LanguageCode } from "../lib/languages";
@@ -15,6 +16,15 @@ import { useNaverMapZoom } from "../hooks/useNaverMapZoom";
 import { loadNaverMaps } from "../lib/naverMaps";
 import { KIOSK_FIXED_LOCATION } from "../services/stores";
 import MapZoomControls from "./MapZoomControls";
+
+/** 네이버 지도 도보 길안내 URL (키오스크 → 시설) */
+function getFacilityDirectionsUrl(facility: Facility): string {
+  const startName = encodeURIComponent("현재 위치");
+  const endName = encodeURIComponent(facility.name.ko);
+  const { latitude: slat, longitude: slng } = KIOSK_FIXED_LOCATION;
+  const { latitude: elat, longitude: elng } = facility;
+  return `https://map.naver.com/v5/directions/${slng},${slat},${startName},${slng},${slat}/${elng},${elat},${endName},${elng},${elat}/-/walk`;
+}
 
 type KindFilter = "all" | FacilityKind;
 
@@ -52,6 +62,24 @@ const FACILITY_COPY = {
     en: "Failed to load the map.",
     ja: "地図を読み込めませんでした。",
     zh: "无法加载地图。",
+  },
+  qrHint: {
+    ko: "QR을 스캔해 네이버 지도 길안내",
+    en: "Scan QR for Naver Map directions",
+    ja: "QRをスキャンしてNaver地図で案内",
+    zh: "扫描二维码打开Naver地图导航",
+  },
+  qrAlt: {
+    ko: "네이버 지도 길안내 QR 코드",
+    en: "Naver Map directions QR code",
+    ja: "Naver地図案内QRコード",
+    zh: "Naver地图导航二维码",
+  },
+  qrPending: {
+    ko: "QR 생성 중…",
+    en: "Generating QR…",
+    ja: "QR生成中…",
+    zh: "正在生成二维码…",
   },
 } as const satisfies Record<string, LocalizedText>;
 
@@ -169,6 +197,24 @@ function FacilityPopup({
   language: LanguageCode;
   onClose: () => void;
 }) {
+  const [qrDataUrl, setQrDataUrl] = useState<string | null>(null);
+  const directionsUrl = getFacilityDirectionsUrl(facility);
+
+  useEffect(() => {
+    let cancelled = false;
+    setQrDataUrl(null);
+    void QRCode.toDataURL(directionsUrl, {
+      width: 480,
+      margin: 1,
+      errorCorrectionLevel: "M",
+    }).then((url) => {
+      if (!cancelled) setQrDataUrl(url);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [directionsUrl]);
+
   const host = document.querySelector(".kiosk-frame") ?? document.body;
   const kindLabel = KIND_LABELS[facility.kind][language];
   const name = facility.name[language];
@@ -208,6 +254,37 @@ function FacilityPopup({
           >
             ×
           </button>
+        </div>
+
+        <div className="flex min-h-0 flex-1 flex-col gap-[1.2cqh] overflow-y-auto p-[3cqw]">
+          <div className="flex flex-col items-center gap-[1cqh] rounded-[1.2cqw] bg-slate-50 px-[2.4cqw] py-[2cqh]">
+            <div className="flex h-[28cqw] w-[28cqw] items-center justify-center overflow-hidden rounded-[1cqw] bg-white p-[1cqw] shadow-sm">
+              {qrDataUrl ? (
+                <img
+                  src={qrDataUrl}
+                  alt={FACILITY_COPY.qrAlt[language]}
+                  className="h-full w-full object-contain"
+                />
+              ) : (
+                <span className="text-[1.6cqh] text-slate-400">
+                  {FACILITY_COPY.qrPending[language]}
+                </span>
+              )}
+            </div>
+            <p className="text-center text-[1.8cqh] font-semibold text-slate-700">
+              {FACILITY_COPY.qrHint[language]}
+            </p>
+          </div>
+
+          <div className="flex justify-end">
+            <button
+              type="button"
+              onClick={onClose}
+              className="rounded-[0.8cqw] bg-slate-800 px-[3.2cqw] py-[1.1cqh] text-[1.9cqh] font-bold text-white"
+            >
+              {FACILITY_COPY.close[language]}
+            </button>
+          </div>
         </div>
       </article>
     </div>,
