@@ -233,27 +233,17 @@ function FacilityPopup({
         className="flex w-[68cqw] max-h-[78cqh] flex-col overflow-hidden rounded-[1.6cqw] border border-slate-200 bg-white shadow-2xl"
         onClick={(event) => event.stopPropagation()}
       >
-        <div className="relative flex items-start justify-between gap-[2.4cqw] border-b border-slate-100 px-[3cqw] py-[2cqh]">
-          <div>
-            <p className="text-[1.6cqh] font-semibold text-slate-500">
-              {kindLabel}
-            </p>
-            <h2 className="mt-[0.5cqh] text-[2.8cqh] font-extrabold leading-snug text-slate-900">
-              {name}
-            </h2>
-            <p className="mt-[0.7cqh] text-[1.9cqh] text-slate-500">
-              {FACILITY_COPY.fromHere[language]} {distanceLabel}
-              {address ? ` · ${address}` : ""}
-            </p>
-          </div>
-          <button
-            type="button"
-            aria-label={FACILITY_COPY.close[language]}
-            onClick={onClose}
-            className="flex h-[5cqh] w-[5cqh] shrink-0 items-center justify-center rounded-full bg-slate-100 text-[2.4cqh] font-bold text-slate-700"
-          >
-            ×
-          </button>
+        <div className="relative border-b border-slate-100 px-[3cqw] py-[2cqh]">
+          <p className="text-[1.6cqh] font-semibold text-slate-500">
+            {kindLabel}
+          </p>
+          <h2 className="mt-[0.5cqh] text-[2.8cqh] font-extrabold leading-snug text-slate-900">
+            {name}
+          </h2>
+          <p className="mt-[0.7cqh] text-[1.9cqh] text-slate-500">
+            {FACILITY_COPY.fromHere[language]} {distanceLabel}
+            {address ? ` · ${address}` : ""}
+          </p>
         </div>
 
         <div className="flex min-h-0 flex-1 flex-col gap-[1.2cqh] overflow-y-auto p-[3cqw]">
