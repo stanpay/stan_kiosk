@@ -1,5 +1,9 @@
 import { env } from "../lib/env";
-import { BUS_ROUTES, BUS_STOPS } from "../data/transportBus";
+import {
+  BUS_CORRIDORS,
+  BUS_STATION_IDS,
+  type BusCorridorRow,
+} from "../data/transportBus";
 
 export type BusArrival = {
   routeId: string;
@@ -14,10 +18,7 @@ export type StopArrivals = {
   arrivals: BusArrival[];
 };
 
-export type BusArrivalsByStop = {
-  north: StopArrivals;
-  south: StopArrivals;
-};
+export type BusArrivalsByStation = Record<string, StopArrivals>;
 
 let routeNumByIdPromise: Promise<Map<string, string>> | null = null;
 
@@ -121,44 +122,78 @@ async function fetchArrivalsForStation(
   return { stationId, arrivals };
 }
 
-/** 노선 row id → 해당 정류장 최단 도착(분) */
-export function mapArrivalsToRoutes(
-  arrivals: BusArrival[],
-): Record<string, number> {
-  const byRoute: Record<string, number> = {};
+function matchesRouteNo(arrivalNum: string, matchNos: string[]): string | null {
+  let best: string | null = null;
+  for (const no of matchNos) {
+    if (
+      arrivalNum === no ||
+      arrivalNum.startsWith(`${no}-`) ||
+      arrivalNum.startsWith(`${no}(`)
+    ) {
+      if (!best || no.length > best.length) best = no;
+    }
+  }
+  return best;
+}
 
-  for (const row of BUS_ROUTES) {
-    const matched = arrivals.filter((a) =>
-      row.matchRouteNos.some(
-        (no) =>
-          a.routeNum === no ||
-          a.routeNum.startsWith(`${no}-`) ||
-          a.routeNum.startsWith(`${no}(`),
-      ),
-    );
-    if (matched.length === 0) continue;
-    byRoute[row.id] = Math.min(...matched.map((m) => m.predictMinutes));
+export type CorridorSoonest = {
+  routeNo: string;
+  minutes: number;
+};
+
+/** 구간 row → 해당 정류장에서 가장 빠른 노선번호·도착(분) */
+export function mapArrivalsToCorridors(
+  arrivals: BusArrival[],
+  corridors: BusCorridorRow[] = BUS_CORRIDORS,
+): Record<string, CorridorSoonest> {
+  const byCorridor: Record<string, CorridorSoonest> = {};
+
+  for (const row of corridors) {
+    let soonest: CorridorSoonest | null = null;
+    for (const arrival of arrivals) {
+      const matchedNo = matchesRouteNo(arrival.routeNum, row.matchRouteNos);
+      if (!matchedNo) continue;
+      // 표시는 구간 routes에 있는 대표 번호 우선
+      const displayNo =
+        row.routes.find(
+          (item) =>
+            matchedNo === item.no ||
+            matchedNo.startsWith(`${item.no}-`) ||
+            arrival.routeNum === item.no ||
+            arrival.routeNum.startsWith(`${item.no}-`),
+        )?.no ?? matchedNo;
+      if (!soonest || arrival.predictMinutes < soonest.minutes) {
+        soonest = { routeNo: displayNo, minutes: arrival.predictMinutes };
+      }
+    }
+    if (soonest) byCorridor[row.id] = soonest;
   }
 
-  return byRoute;
+  return byCorridor;
 }
 
-async function loadDongmunBusArrivals(): Promise<BusArrivalsByStop> {
+async function loadBusArrivals(): Promise<BusArrivalsByStation> {
   const routeNumById = await getRouteNumById();
-  const [north, south] = await Promise.all([
-    fetchArrivalsForStation(BUS_STOPS.north.id, routeNumById),
-    fetchArrivalsForStation(BUS_STOPS.south.id, routeNumById),
-  ]);
-  return { north, south };
+  const results = await Promise.all(
+    BUS_STATION_IDS.map((stationId) =>
+      fetchArrivalsForStation(stationId, routeNumById),
+    ),
+  );
+
+  const byStation: BusArrivalsByStation = {};
+  for (const stop of results) {
+    byStation[stop.stationId] = stop;
+  }
+  return byStation;
 }
 
-let busArrivalsPromise: Promise<BusArrivalsByStop> | null = null;
-let busArrivalsCache: BusArrivalsByStop | null = null;
+let busArrivalsPromise: Promise<BusArrivalsByStation> | null = null;
+let busArrivalsCache: BusArrivalsByStation | null = null;
 
 /** 앱 시작 시 미리 호출 — 동일 Promise/캐시를 재사용 */
-export function prefetchDongmunBusArrivals(): Promise<BusArrivalsByStop> {
+export function prefetchBusArrivals(): Promise<BusArrivalsByStation> {
   if (!busArrivalsPromise) {
-    busArrivalsPromise = loadDongmunBusArrivals()
+    busArrivalsPromise = loadBusArrivals()
       .then((data) => {
         busArrivalsCache = data;
         return data;
@@ -171,15 +206,15 @@ export function prefetchDongmunBusArrivals(): Promise<BusArrivalsByStop> {
   return busArrivalsPromise;
 }
 
-export function getCachedDongmunBusArrivals(): BusArrivalsByStop | null {
+export function getCachedBusArrivals(): BusArrivalsByStation | null {
   return busArrivalsCache;
 }
 
-export async function fetchDongmunBusArrivals(
+export async function fetchBusArrivals(
   options?: { force?: boolean },
-): Promise<BusArrivalsByStop> {
+): Promise<BusArrivalsByStation> {
   if (options?.force) {
     busArrivalsPromise = null;
   }
-  return prefetchDongmunBusArrivals();
+  return prefetchBusArrivals();
 }

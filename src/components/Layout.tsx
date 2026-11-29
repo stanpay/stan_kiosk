@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Outlet, useLocation, useNavigate } from "react-router-dom";
 import { IdleProvider } from "../contexts/IdleContext";
 import { prefetchNaverMaps } from "../lib/naverMaps";
-import { prefetchDongmunBusArrivals } from "../services/jejuBus";
+import { prefetchBusArrivals } from "../services/jejuBus";
 import { prefetchTaxiEtas } from "../services/kakaoTaxiEta";
 import { KIOSK_FIXED_LOCATION, prefetchNearbyStores } from "../services/stores";
 import { prefetchVisitJejuTopSpots } from "../services/visitJeju";
@@ -37,7 +37,7 @@ export default function Layout() {
     );
     void prefetchVisitJejuTopSpots();
     void prefetchJejuTourismMap();
-    void prefetchDongmunBusArrivals();
+    void prefetchBusArrivals();
     void prefetchTaxiEtas();
   }, []);
 

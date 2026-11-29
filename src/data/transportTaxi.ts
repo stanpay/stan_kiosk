@@ -1,4 +1,5 @@
 import type { LanguageCode } from "../lib/languages";
+import { KIOSK_FIXED_LOCATION } from "./kioskLocation";
 import type { LocalizedText } from "./transportBus";
 
 export type TaxiDestination = {
@@ -14,6 +15,37 @@ export type TaxiDestination = {
 };
 
 export const TAXI_REFRESH_MS = 600_000;
+
+/** 택시 핀·택시정보 UI 공통 색 */
+export const TAXI_PIN_COLOR = "#ca8a04";
+
+/** 지도용 택시승차대 — 버스 핀과 구분되는 색·가로 라벨 */
+export type TaxiMapStop = {
+  id: string;
+  pinColor: string;
+  /** left: 라벨을 점 왼쪽 / right: 오른쪽 */
+  labelSide: "left" | "right";
+  mapLabel: LocalizedText;
+  latitude: number;
+  longitude: number;
+};
+
+/** 키오스크(=택시승차대) 위치 — 현재 위치와 동일 좌표 */
+export const TAXI_MAP_STOPS: TaxiMapStop[] = [
+  {
+    id: "taxi-dongmun",
+    pinColor: TAXI_PIN_COLOR,
+    labelSide: "right",
+    mapLabel: {
+      ko: "택시승차대",
+      en: "Taxi stand",
+      ja: "タクシー乗場",
+      zh: "出租车候车处",
+    },
+    latitude: KIOSK_FIXED_LOCATION.latitude,
+    longitude: KIOSK_FIXED_LOCATION.longitude,
+  },
+];
 
 export const TAXI_COPY = {
   title: {
