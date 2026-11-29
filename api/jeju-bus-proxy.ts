@@ -1,9 +1,9 @@
 import type { VercelRequest, VercelResponse } from "@vercel/node";
 
 /**
- * data.go.kr CORS 우회 프록시
- * GET /api/data-go-kr/...
- * → https://apis.data.go.kr/...
+ * 제주버스 BIS CORS 우회 프록시
+ * vercel.json rewrite:
+ *   /api/jeju-bus/:path* → /api/jeju-bus-proxy?path=:path*
  */
 export default async function handler(req: VercelRequest, res: VercelResponse) {
   if (req.method !== "GET" && req.method !== "HEAD") {
@@ -18,7 +18,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     return;
   }
 
-  const url = new URL(path.replace(/^\//, ""), "https://apis.data.go.kr/");
+  const url = new URL(String(path).replace(/^\//, ""), "http://busopen.jeju.go.kr/");
   for (const [key, value] of Object.entries(req.query)) {
     if (key === "path" || value == null) continue;
     if (Array.isArray(value)) {
@@ -32,7 +32,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     const response = await fetch(url.toString(), {
       method: req.method,
       headers: {
-        Accept: req.headers.accept ?? "*/*",
+        Accept: "*/*",
         "User-Agent": "stan-kiosk-vercel-proxy/1.0",
       },
     });
@@ -40,15 +40,15 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     res.status(response.status);
     res.setHeader(
       "Content-Type",
-      response.headers.get("content-type") ?? "application/json; charset=utf-8",
+      response.headers.get("content-type") ?? "application/xml; charset=utf-8",
     );
     res.setHeader(
       "Cache-Control",
-      "public, s-maxage=60, stale-while-revalidate=120",
+      "public, s-maxage=15, stale-while-revalidate=30",
     );
     res.send(body);
   } catch (err) {
-    console.error("[data-go-kr]", url.toString(), err);
+    console.error("[jeju-bus]", url.toString(), err);
     res.status(502).json({
       error: "Upstream request failed",
       detail: err instanceof Error ? err.message : String(err),

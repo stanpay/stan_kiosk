@@ -2,6 +2,14 @@
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "rewrites": [
     {
+      "source": "/api/jeju-bus/:path*",
+      "destination": "/api/jeju-bus-proxy?path=:path*"
+    },
+    {
+      "source": "/api/data-go-kr/:path*",
+      "destination": "/api/data-go-kr-proxy?path=:path*"
+    },
+    {
       "source": "/((?!api/).*)",
       "destination": "/index.html"
     }
