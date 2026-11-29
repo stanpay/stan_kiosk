@@ -29,3 +29,17 @@ npm run dev
 | `npm run preview` | 빌드 결과 미리보기 |
 | `npm run typecheck` | 타입 검사 |
 | `npm run lint` | 린트 |
+
+## Vercel 배포
+
+정적 SPA + `/api/*` 서버리스 프록시입니다. 로컬 `vite` 프록시/미들웨어는 **배포본에 포함되지 않으므로** `api/` 라우트가 필요합니다.
+
+| 경로 | 역할 |
+|------|------|
+| `/api/visitjeju/top` | 비짓제주 다국어 관광지 |
+| `/api/jeju-bus/*` | 제주버스 BIS |
+| `/api/data-go-kr/*` | 기상·대기질 (data.go.kr) |
+| `/api/kakao-mobility/taxi-etas` | 택시 ETA/요금 |
+
+환경 변수는 `.env.example`을 참고해 Vercel Production에 설정하세요.  
+네이버 지도는 NCP에 **배포 도메인**을 Web 서비스 URL로 등록해야 합니다.

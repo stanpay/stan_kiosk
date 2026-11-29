@@ -454,22 +454,22 @@ function TaxiPanel({
       </div>
 
       <div className="min-h-0 flex-1 overflow-hidden">
-        <table className="h-full w-full table-fixed border-collapse text-center text-[1.35cqh] leading-tight text-slate-800 [&_th]:align-middle [&_td]:align-middle">
+        <table className="h-full w-full table-fixed border-collapse text-center text-[1.35cqh] leading-tight text-slate-800 [&_th]:overflow-hidden [&_th]:align-middle [&_td]:overflow-hidden [&_td]:align-middle">
           <colgroup>
+            <col className="w-[36%]" />
             <col className="w-[40%]" />
-            <col className="w-[30%]" />
-            <col className="w-[30%]" />
+            <col className="w-[24%]" />
           </colgroup>
           <thead>
             <tr className="text-white" style={{ backgroundColor: TAXI_PIN_COLOR }}>
-              <th className="px-[1cqw] py-[0.7cqh] font-semibold">
+              <th className="px-[0.7cqw] py-[0.7cqh] font-semibold">
                 {TAXI_COPY.destination[language]}
               </th>
-              <th className="px-[0.6cqw] py-[0.55cqh] font-semibold leading-tight">
+              <th className="px-[0.35cqw] py-[0.55cqh] font-semibold leading-tight">
                 {TAXI_COPY.fare[language]}
                 <LiveBadge label={TAXI_COPY.live[language]} />
               </th>
-              <th className="px-[0.6cqw] py-[0.55cqh] font-semibold leading-tight">
+              <th className="px-[0.35cqw] py-[0.55cqh] font-semibold leading-tight">
                 {TAXI_COPY.duration[language]}
                 <LiveBadge label={TAXI_COPY.live[language]} />
               </th>
@@ -497,17 +497,21 @@ function TaxiPanel({
                   key={row.id}
                   className={index % 2 === 0 ? "bg-slate-50" : "bg-white"}
                 >
-                  <td className="px-[1cqw] py-[0.55cqh] text-[1.45cqh] font-semibold break-keep">
+                  <td className="px-[0.7cqw] py-[0.55cqh] text-[1.45cqh] font-semibold break-keep">
                     {row.name[language]}
                   </td>
-                  <td className="whitespace-nowrap px-[0.6cqw] py-[0.55cqh] text-[1.85cqh] font-semibold tabular-nums">
-                    {fare}
+                  <td className="px-[0.3cqw] py-[0.55cqh] text-[1.35cqh] font-semibold tabular-nums">
+                    <span className="block overflow-hidden text-ellipsis whitespace-nowrap">
+                      {fare}
+                    </span>
                   </td>
                   <td
-                    className="whitespace-nowrap px-[0.6cqw] py-[0.55cqh] text-[1.85cqh] font-semibold tabular-nums"
+                    className="px-[0.3cqw] py-[0.55cqh] text-[1.35cqh] font-semibold tabular-nums"
                     style={{ color: TAXI_PIN_COLOR }}
                   >
-                    {duration}
+                    <span className="block overflow-hidden text-ellipsis whitespace-nowrap">
+                      {duration}
+                    </span>
                   </td>
                 </tr>
               );
