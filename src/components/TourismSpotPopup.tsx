@@ -1,6 +1,8 @@
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import QRCode from "qrcode";
+import { useLanguage } from "../contexts/LanguageContext";
+import { TOURISM_UI_COPY } from "../data/tourismUi";
 import {
   getNaverMapUrl,
   type VisitJejuSpot,
@@ -12,6 +14,7 @@ type Props = {
 };
 
 export default function TourismSpotPopup({ spot, onClose }: Props) {
+  const { language } = useLanguage();
   const [qrDataUrl, setQrDataUrl] = useState<string | null>(null);
   const mapUrl = getNaverMapUrl(spot);
   const image = spot.image || spot.thumbnail;
@@ -67,7 +70,7 @@ export default function TourismSpotPopup({ spot, onClose }: Props) {
               {spot.title}
             </h2>
             <p className="mt-[0.6cqh] text-[1.9cqh] text-slate-500">
-              관광지
+              {TOURISM_UI_COPY.spots[language]}
               {regionLine ? ` · ${regionLine}` : ""}
             </p>
           </div>
@@ -77,15 +80,15 @@ export default function TourismSpotPopup({ spot, onClose }: Props) {
               {qrDataUrl ? (
                 <img
                   src={qrDataUrl}
-                  alt="네이버 지도 QR 코드"
+                  alt={TOURISM_UI_COPY.qrAlt[language]}
                   className="h-full w-full object-contain"
                 />
               ) : (
-                <span className="text-[1.6cqh] text-slate-400">QR 생성 중…</span>
+                <span className="text-[1.6cqh] text-slate-400">{TOURISM_UI_COPY.qrPending[language]}</span>
               )}
             </div>
             <p className="text-center text-[1.8cqh] font-semibold text-slate-700">
-              QR을 스캔해 네이버 지도 보기
+              {TOURISM_UI_COPY.qrHint[language]}
             </p>
           </div>
 
@@ -95,7 +98,7 @@ export default function TourismSpotPopup({ spot, onClose }: Props) {
               onClick={onClose}
               className="rounded-[0.8cqw] bg-slate-800 px-[3.2cqw] py-[1.1cqh] text-[1.9cqh] font-bold text-white"
             >
-              닫기
+              {TOURISM_UI_COPY.close[language]}
             </button>
           </div>
         </div>

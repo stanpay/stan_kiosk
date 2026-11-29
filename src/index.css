@@ -34,7 +34,8 @@ body,
 
 /* stan.ai.kr 동일: 한 줄 넘침 시 좌→우 마키 */
 .marquee-on-overflow {
-  display: inline-block;
+  /* inline-block 베이스라인 여백으로 아래가 밀리지 않도록 block 유지 */
+  display: block;
   max-width: none;
   white-space: nowrap;
   will-change: transform;

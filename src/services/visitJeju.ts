@@ -1,4 +1,5 @@
 import type { TourismRegionId } from "../data/tourism";
+import type { LanguageCode } from "../lib/languages";
 
 export type VisitJejuSpot = {
   rank: number;
@@ -14,6 +15,14 @@ export type VisitJejuSpot = {
   image: string;
   latitude: number | null;
   longitude: number | null;
+};
+
+/** 앱 언어 → VisitJEJU locale */
+export const VISITJEJU_LOCALE: Record<LanguageCode, string> = {
+  ko: "kr",
+  en: "en",
+  ja: "jp",
+  zh: "cn",
 };
 
 /** 네이버 지도 앱/웹으로 여는 URL (QR용) */
@@ -37,7 +46,28 @@ export type VisitJejuSpotsByRegion = Partial<
   Record<TourismRegionId, VisitJejuSpot[]>
 >;
 
-const REGION_MAP: Record<string, TourismRegionId> = {
+/** region2cd.value → 키오스크 권역 (locale 무관) */
+const REGION_VALUE_MAP: Record<string, TourismRegionId> = {
+  "11": "jeju-si",
+  "12": "aewol",
+  "13": "hallim",
+  "14": "hangyeong",
+  "15": "jocheon",
+  "16": "gujwa",
+  "17": "seongsan",
+  "21": "seogwipo",
+  "22": "daejeong",
+  "23": "andeok",
+  "24": "jungmun",
+  "25": "namwon",
+  "26": "pyoseon",
+  "31": "udo",
+  "35": "hangyeong", // 차귀도
+  "36": "daejeong", // 가파도
+};
+
+/** 한국어 region2 라벨 폴백 (정적 JSON용) */
+const REGION_LABEL_MAP: Record<string, TourismRegionId> = {
   한경: "hangyeong",
   한림: "hallim",
   애월: "aewol",
@@ -77,6 +107,19 @@ type RawItem = {
   };
 };
 
+function resolveRegionId(
+  region2Value?: string,
+  region2Label?: string,
+): TourismRegionId | null {
+  if (region2Value && REGION_VALUE_MAP[region2Value]) {
+    return REGION_VALUE_MAP[region2Value];
+  }
+  if (region2Label && REGION_LABEL_MAP[region2Label]) {
+    return REGION_LABEL_MAP[region2Label];
+  }
+  return null;
+}
+
 function photoOf(it: RawItem): { thumbnail: string; image: string } {
   const thumbnail =
     it.repPhoto?.photoid?.thumbnailpath ||
@@ -106,7 +149,7 @@ function mapItems(rawItems: RawItem[]): VisitJejuSpot[] {
       address: it.address || it.roadaddress || "",
       region1: it.region1cd?.label || "",
       region2,
-      regionId: REGION_MAP[region2] ?? null,
+      regionId: resolveRegionId(it.region2cd?.value, region2),
       markcnt: it.markcnt ?? it.likecnt ?? 0,
       introduction: it.introduction || "",
       thumbnail: photos.thumbnail,
@@ -128,8 +171,9 @@ export function groupSpotsByRegion(
   return byRegion;
 }
 
-async function fetchViaApi(): Promise<VisitJejuSpot[]> {
-  const res = await fetch("/api/visitjeju/top");
+async function fetchViaApi(language: LanguageCode): Promise<VisitJejuSpot[]> {
+  const locale = VISITJEJU_LOCALE[language];
+  const res = await fetch(`/api/visitjeju/top?locale=${locale}`);
   if (!res.ok) throw new Error(`visitjeju top ${res.status}`);
   const data = (await res.json()) as { items?: RawItem[] };
   return mapItems(data.items ?? []);
@@ -142,6 +186,10 @@ async function fetchViaStaticFallback(): Promise<VisitJejuSpot[]> {
   const data = (await res.json()) as { items: VisitJejuSpot[] };
   return (data.items ?? []).map((it) => ({
     ...it,
+    regionId:
+      it.regionId ??
+      resolveRegionId(undefined, it.region2) ??
+      null,
     image: it.image || it.thumbnail || "",
   }));
 }
@@ -150,43 +198,72 @@ export type VisitJejuTopResult = {
   spots: VisitJejuSpot[];
   byRegion: VisitJejuSpotsByRegion;
   source: "api" | "static";
+  language: LanguageCode;
 };
 
-let spotsPromise: Promise<VisitJejuTopResult> | null = null;
-let spotsCache: VisitJejuTopResult | null = null;
+const spotsPromiseByLang = new Map<LanguageCode, Promise<VisitJejuTopResult>>();
+const spotsCacheByLang = new Map<LanguageCode, VisitJejuTopResult>();
 
-async function loadVisitJejuTopSpots(): Promise<VisitJejuTopResult> {
+async function loadVisitJejuTopSpots(
+  language: LanguageCode,
+): Promise<VisitJejuTopResult> {
   try {
-    const spots = await fetchViaApi();
+    const spots = await fetchViaApi(language);
     if (!spots.length) throw new Error("empty");
-    return { spots, byRegion: groupSpotsByRegion(spots), source: "api" };
+    return {
+      spots,
+      byRegion: groupSpotsByRegion(spots),
+      source: "api",
+      language,
+    };
   } catch {
+    // 정적 스냅샷은 한국어 전용 — 다른 언어 API 실패 시에만 폴백
     const spots = await fetchViaStaticFallback();
-    return { spots, byRegion: groupSpotsByRegion(spots), source: "static" };
+    return {
+      spots,
+      byRegion: groupSpotsByRegion(spots),
+      source: "static",
+      language,
+    };
   }
 }
 
-/** 앱 시작 시 미리 호출 — 동일 Promise를 재사용 */
-export function prefetchVisitJejuTopSpots(): Promise<VisitJejuTopResult> {
-  if (!spotsPromise) {
-    spotsPromise = loadVisitJejuTopSpots()
+/** 앱 시작 시 미리 호출 — 언어별 Promise를 재사용 */
+export function prefetchVisitJejuTopSpots(
+  language: LanguageCode = "ko",
+): Promise<VisitJejuTopResult> {
+  let promise = spotsPromiseByLang.get(language);
+  if (!promise) {
+    promise = loadVisitJejuTopSpots(language)
       .then((result) => {
-        spotsCache = result;
+        spotsCacheByLang.set(language, result);
         return result;
       })
       .catch((err) => {
-        spotsPromise = null;
+        spotsPromiseByLang.delete(language);
         throw err;
       });
+    spotsPromiseByLang.set(language, promise);
   }
-  return spotsPromise;
+  return promise;
 }
 
-export function getCachedVisitJejuTopSpots(): VisitJejuTopResult | null {
-  return spotsCache;
+/** 사용 언어를 백그라운드로 모두 미리 받아 둠 */
+export function prefetchAllVisitJejuLocales(): void {
+  (["ko", "en", "ja", "zh"] as const).forEach((lang) => {
+    void prefetchVisitJejuTopSpots(lang);
+  });
 }
 
-/** 좋아요순 상위 관광지 (+사진). API 우선, 실패 시 스냅샷 JSON. */
-export function fetchVisitJejuTopSpots(): Promise<VisitJejuTopResult> {
-  return prefetchVisitJejuTopSpots();
+export function getCachedVisitJejuTopSpots(
+  language: LanguageCode = "ko",
+): VisitJejuTopResult | null {
+  return spotsCacheByLang.get(language) ?? null;
+}
+
+/** 좋아요순 상위 관광지 (+사진). 언어별 API 우선, 실패 시 한국어 스냅샷. */
+export function fetchVisitJejuTopSpots(
+  language: LanguageCode = "ko",
+): Promise<VisitJejuTopResult> {
+  return prefetchVisitJejuTopSpots(language);
 }

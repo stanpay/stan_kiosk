@@ -1,5 +1,6 @@
 import { useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
+import { useLanguage } from "../contexts/LanguageContext";
 import {
   FAQ_CATEGORIES,
   FAQ_DISTRICTS,
@@ -8,17 +9,61 @@ import {
   type FaqDistrict,
   type FaqItem,
 } from "../data/faq";
+import type { LocalizedText } from "../lib/i18n";
 
 const ANSWER_MAX_CQH = 2.3;
 const ANSWER_MIN_CQH = 1.55;
 
-const DISTRICT_LABEL: Record<FaqDistrict, string> = {
-  칠성로: "칠성로 상점가",
-  중앙지하: "중앙지하상가",
-  중앙로: "중앙로 상점가",
+const DISTRICT_LABEL: Record<FaqDistrict, LocalizedText> = {
+  칠성로: {
+    ko: "칠성로 상점가",
+    en: "Chilsung-ro Market",
+    ja: "七星路商店街",
+    zh: "七星路商店街",
+  },
+  중앙지하: {
+    ko: "중앙지하상가",
+    en: "Underground Mall",
+    ja: "中央地下商店街",
+    zh: "中央地下商场",
+  },
+  중앙로: {
+    ko: "중앙로 상점가",
+    en: "Jungang-ro Market",
+    ja: "中央路商店街",
+    zh: "中央路商店街",
+  },
+};
+
+const FAQ_UI: Record<string, LocalizedText> = {
+  empty: {
+    ko: "질문을 선택해 주세요",
+    en: "Please select a question",
+    ja: "質問を選択してください",
+    zh: "请选择问题",
+  },
+  categoryAria: {
+    ko: "FAQ 분류",
+    en: "FAQ categories",
+    ja: "FAQ分類",
+    zh: "FAQ分类",
+  },
+  districtAria: {
+    ko: "상권 선택",
+    en: "Select market area",
+    ja: "商店街の選択",
+    zh: "选择商圈",
+  },
+  storesCta: {
+    ko: "참여매장 지도 보기",
+    en: "View participating shops",
+    ja: "参加店舗マップを見る",
+    zh: "查看参与店铺地图",
+  },
 };
 
 export default function FaqPage() {
+  const { language } = useLanguage();
   const [category, setCategory] = useState<FaqCategoryId>("general");
   const [selectedId, setSelectedId] = useState<string>(
     () => FAQ_ITEMS.find((item) => item.category === "general")?.id ?? "",
@@ -42,7 +87,9 @@ export default function FaqPage() {
   };
 
   const districtAnswer =
-    selected?.answersByDistrict?.[activeDistrict] ?? selected?.answer ?? "";
+    selected?.answersByDistrict?.[activeDistrict]?.[language] ??
+    selected?.answer?.[language] ??
+    "";
 
   return (
     <section className="flex h-full min-h-0 w-full flex-col gap-[1cqh]">
@@ -54,11 +101,11 @@ export default function FaqPage() {
                 Q
               </p>
               <h2 className="mt-[0.35cqh] text-[2.6cqh] font-semibold leading-snug text-slate-900">
-                {selected.question}
+                {selected.question[language]}
               </h2>
               {selected.answersByDistrict ? (
                 <p className="mt-[0.45cqh] text-[1.7cqh] font-semibold text-slate-500">
-                  {DISTRICT_LABEL[activeDistrict]}
+                  {DISTRICT_LABEL[activeDistrict][language]}
                 </p>
               ) : null}
             </div>
@@ -66,11 +113,12 @@ export default function FaqPage() {
             <FittingAnswer
               text={districtAnswer}
               storesCta={selected.storesCta}
+              ctaLabel={FAQ_UI.storesCta[language]}
             />
           </>
         ) : (
           <div className="flex h-full items-center justify-center text-[1.8cqh] text-slate-400">
-            질문을 선택해 주세요
+            {FAQ_UI.empty[language]}
           </div>
         )}
       </article>
@@ -79,7 +127,7 @@ export default function FaqPage() {
         <div
           className="shrink-0 rounded-[0.9cqw] bg-white p-[0.85cqw] ring-1 ring-slate-200/80"
           role="tablist"
-          aria-label="FAQ 분류"
+          aria-label={FAQ_UI.categoryAria[language]}
         >
           <div className="flex gap-[0.7cqw]">
             {FAQ_CATEGORIES.map((tab) => {
@@ -98,7 +146,7 @@ export default function FaqPage() {
                       : "bg-slate-100 text-slate-700 hover:bg-slate-200/80",
                   ].join(" ")}
                 >
-                  {tab.label}
+                  {tab.label[language]}
                 </button>
               );
             })}
@@ -109,7 +157,7 @@ export default function FaqPage() {
           <div
             className="shrink-0 rounded-[0.9cqw] bg-white p-[0.85cqw] ring-1 ring-slate-200/80"
             role="tablist"
-            aria-label="상권 선택"
+            aria-label={FAQ_UI.districtAria[language]}
           >
             <div className="flex gap-[0.7cqw]">
               {FAQ_DISTRICTS.map((district) => {
@@ -128,7 +176,7 @@ export default function FaqPage() {
                         : "bg-slate-100 text-slate-700 hover:bg-slate-200/80",
                     ].join(" ")}
                   >
-                    {DISTRICT_LABEL[district]}
+                    {DISTRICT_LABEL[district][language]}
                   </button>
                 );
               })}
@@ -162,7 +210,7 @@ export default function FaqPage() {
                       : "bg-slate-100 text-slate-700 hover:bg-slate-200/80",
                   ].join(" ")}
                 >
-                  {item.menuLabel}
+                  {item.menuLabel[language]}
                 </button>
               );
             })}
@@ -176,9 +224,11 @@ export default function FaqPage() {
 function FittingAnswer({
   text,
   storesCta,
+  ctaLabel,
 }: {
   text: string;
   storesCta?: boolean;
+  ctaLabel: string;
 }) {
   const containerRef = useRef<HTMLDivElement>(null);
   const textRef = useRef<HTMLParagraphElement>(null);
@@ -224,7 +274,7 @@ function FittingAnswer({
           to="/stores"
           className="mt-[1.4cqh] inline-flex min-h-[4.8cqh] shrink-0 items-center justify-center rounded-[0.7cqw] bg-sky-700 px-[1.6cqw] text-[1.75cqh] font-semibold text-white shadow-sm"
         >
-          참여매장 지도 보기
+          {ctaLabel}
         </Link>
       ) : null}
     </div>

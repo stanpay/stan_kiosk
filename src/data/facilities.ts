@@ -1,12 +1,14 @@
+import type { LocalizedText } from "../lib/i18n";
+
 export type FacilityKind = "toilet" | "parking";
 
 export type Facility = {
   id: string;
   kind: FacilityKind;
-  name: string;
+  name: LocalizedText;
   latitude: number;
   longitude: number;
-  address?: string;
+  address?: LocalizedText;
 };
 
 /** 키오스크 주변 공중화장실·공영주차장 (카카오 로컬 검색 기준 좌표) */
@@ -14,133 +16,258 @@ export const FACILITIES: Facility[] = [
   {
     id: "toilet-sanji",
     kind: "toilet",
-    name: "산지천 공중화장실",
+    name: {
+      ko: "산지천 공중화장실",
+      en: "Sanji Stream Restroom",
+      ja: "山地川公衆トイレ",
+      zh: "山地川公厕",
+    },
     latitude: 33.5140197521774,
     longitude: 126.527753137357,
-    address: "제주 제주시 일도일동 1210-2",
+    address: {
+      ko: "제주 제주시 일도일동 1210-2",
+      en: "1210-2 Ildo 1-dong, Jeju-si",
+      ja: "済州市一徒一洞1210-2",
+      zh: "济州市一徒一洞1210-2",
+    },
   },
   {
     id: "toilet-chilsungro",
     kind: "toilet",
-    name: "칠성로 상점가 공영화장실",
+    name: {
+      ko: "칠성로 상점가 공영화장실",
+      en: "Chilsung-ro Market Restroom",
+      ja: "七星路商店街公営トイレ",
+      zh: "七星路商店街公厕",
+    },
     latitude: 33.5140107794414,
     longitude: 126.526111791843,
   },
   {
     id: "toilet-ildo1",
     kind: "toilet",
-    name: "일도1동주민센터 화장실",
+    name: {
+      ko: "일도1동주민센터 화장실",
+      en: "Ildo 1-dong Center Restroom",
+      ja: "一徒1洞住民センタートイレ",
+      zh: "一徒1洞居民中心公厕",
+    },
     latitude: 33.5150033312437,
     longitude: 126.526321647698,
   },
   {
     id: "toilet-sanjitmul",
     kind: "toilet",
-    name: "산짓물공원 공중화장실",
+    name: {
+      ko: "산짓물공원 공중화장실",
+      en: "Sanjitmul Park Restroom",
+      ja: "サンジッムル公園公衆トイレ",
+      zh: "山地水公园公厕",
+    },
     latitude: 33.51597865308405,
     longitude: 126.52910730410504,
   },
   {
     id: "toilet-chilsunggol-parking",
     kind: "toilet",
-    name: "칠성골 공영주차 화장실",
+    name: {
+      ko: "칠성골 공영주차 화장실",
+      en: "Chilsunggol Parking Restroom",
+      ja: "七星ゴル公営駐車場トイレ",
+      zh: "七星谷公营停车场公厕",
+    },
     latitude: 33.5165057832003,
     longitude: 126.525484666204,
   },
   {
     id: "toilet-tapdong2",
     kind: "toilet",
-    name: "탑동제2공원 화장실",
+    name: {
+      ko: "탑동제2공원 화장실",
+      en: "Tapdong 2nd Park Restroom",
+      ja: "塔洞第2公園トイレ",
+      zh: "塔洞第2公园公厕",
+    },
     latitude: 33.5174097562859,
     longitude: 126.524460412063,
   },
   {
     id: "toilet-sinsan",
     kind: "toilet",
-    name: "신산공원 공중화장실",
+    name: {
+      ko: "신산공원 공중화장실",
+      en: "Sinsan Park Restroom",
+      ja: "新山公園公衆トイレ",
+      zh: "新山公园公厕",
+    },
     latitude: 33.5052852592366,
     longitude: 126.533735914609,
   },
   {
     id: "parking-dongmun",
     kind: "parking",
-    name: "동문공영주차장",
+    name: {
+      ko: "동문공영주차장",
+      en: "Dongmun Public Parking",
+      ja: "東門公営駐車場",
+      zh: "东门公营停车场",
+    },
     latitude: 33.51206381349811,
     longitude: 126.52859789602843,
-    address: "제주 제주시 일도일동 1103",
+    address: {
+      ko: "제주 제주시 일도일동 1103",
+      en: "1103 Ildo 1-dong, Jeju-si",
+      ja: "済州市一徒一洞1103",
+      zh: "济州市一徒一洞1103",
+    },
   },
   {
     id: "parking-underground-east",
     kind: "parking",
-    name: "중앙지하상가 동쪽 공영주차장",
+    name: {
+      ko: "중앙지하상가 동쪽 공영주차장",
+      en: "Jungang Underground East Parking",
+      ja: "中央地下商店街東側駐車場",
+      zh: "中央地下商场东侧停车场",
+    },
     latitude: 33.5135762993827,
     longitude: 126.526606038199,
-    address: "제주 제주시 일도일동 1476-33",
+    address: {
+      ko: "제주 제주시 일도일동 1476-33",
+      en: "1476-33 Ildo 1-dong, Jeju-si",
+      ja: "済州市一徒一洞1476-33",
+      zh: "济州市一徒一洞1476-33",
+    },
   },
   {
     id: "parking-buksu",
     kind: "parking",
-    name: "북수구공영주차장",
+    name: {
+      ko: "북수구공영주차장",
+      en: "Buksu Public Parking",
+      ja: "北水口公営駐車場",
+      zh: "北水口公营停车场",
+    },
     latitude: 33.514651521544884,
     longitude: 126.52816194009158,
-    address: "제주 제주시 일도일동 1230-5",
+    address: {
+      ko: "제주 제주시 일도일동 1230-5",
+      en: "1230-5 Ildo 1-dong, Jeju-si",
+      ja: "済州市一徒一洞1230-5",
+      zh: "济州市一徒一洞1230-5",
+    },
   },
   {
     id: "parking-chilsung-1",
     kind: "parking",
-    name: "칠성상가 제1공영주차장",
+    name: {
+      ko: "칠성상가 제1공영주차장",
+      en: "Chilsung Market Parking 1",
+      ja: "七星商店街第1公営駐車場",
+      zh: "七星商场第1公营停车场",
+    },
     latitude: 33.5141142336993,
     longitude: 126.526287745176,
-    address: "제주 제주시 일도일동 1476-1",
+    address: {
+      ko: "제주 제주시 일도일동 1476-1",
+      en: "1476-1 Ildo 1-dong, Jeju-si",
+      ja: "済州市一徒一洞1476-1",
+      zh: "济州市一徒一洞1476-1",
+    },
   },
   {
     id: "parking-namsugak",
     kind: "parking",
-    name: "남수각 공영유료주차장",
+    name: {
+      ko: "남수각 공영유료주차장",
+      en: "Namsugak Paid Public Parking",
+      ja: "南水閣公営有料駐車場",
+      zh: "南水阁公营收费停车场",
+    },
     latitude: 33.5109992413369,
     longitude: 126.526524282725,
   },
   {
     id: "parking-dongmun-market",
     kind: "parking",
-    name: "제주동문재래시장 공영주차장",
+    name: {
+      ko: "제주동문재래시장 공영주차장",
+      en: "Dongmun Market Public Parking",
+      ja: "済州東門在来市場公営駐車場",
+      zh: "济州东门传统市场公营停车场",
+    },
     latitude: 33.51082802560564,
     longitude: 126.52607532826407,
   },
   {
     id: "parking-chilsung-2",
     kind: "parking",
-    name: "칠성상가 제2공영주차장",
+    name: {
+      ko: "칠성상가 제2공영주차장",
+      en: "Chilsung Market Parking 2",
+      ja: "七星商店街第2公営駐車場",
+      zh: "七星商场第2公营停车场",
+    },
     latitude: 33.5139458675308,
     longitude: 126.523761455907,
-    address: "제주 제주시 일도일동 1401-13",
+    address: {
+      ko: "제주 제주시 일도일동 1401-13",
+      en: "1401-13 Ildo 1-dong, Jeju-si",
+      ja: "済州市一徒一洞1401-13",
+      zh: "济州市一徒一洞1401-13",
+    },
   },
   {
     id: "parking-underground-west",
     kind: "parking",
-    name: "제주중앙지하상가 서쪽 공영주차장",
+    name: {
+      ko: "제주중앙지하상가 서쪽 공영주차장",
+      en: "Jungang Underground West Parking",
+      ja: "中央地下商店街西側駐車場",
+      zh: "中央地下商场西侧停车场",
+    },
     latitude: 33.5127477397158,
     longitude: 126.52331489438,
-    address: "제주 제주시 삼도이동 102-2",
+    address: {
+      ko: "제주 제주시 삼도이동 102-2",
+      en: "102-2 Samdo 2-dong, Jeju-si",
+      ja: "済州市三徒二洞102-2",
+      zh: "济州市三徒二洞102-2",
+    },
   },
   {
     id: "parking-chilsunggol",
     kind: "parking",
-    name: "칠성골 공영주차장",
+    name: {
+      ko: "칠성골 공영주차장",
+      en: "Chilsunggol Public Parking",
+      ja: "七星ゴル公営駐車場",
+      zh: "七星谷公营停车场",
+    },
     latitude: 33.516516418943496,
     longitude: 126.5252015267615,
   },
   {
     id: "parking-tapdong1",
     kind: "parking",
-    name: "탑동제1공영주차장",
+    name: {
+      ko: "탑동제1공영주차장",
+      en: "Tapdong Public Parking 1",
+      ja: "塔洞第1公営駐車場",
+      zh: "塔洞第1公营停车场",
+    },
     latitude: 33.5173033464907,
     longitude: 126.52375059358309,
   },
   {
     id: "parking-gwandeok",
     kind: "parking",
-    name: "관덕정 서측 노외공영주차장",
+    name: {
+      ko: "관덕정 서측 노외공영주차장",
+      en: "Gwandeokjeong West Parking",
+      ja: "観徳亭西側公営駐車場",
+      zh: "观德亭西侧公营停车场",
+    },
     latitude: 33.5135121185197,
     longitude: 126.5207006323449,
   },

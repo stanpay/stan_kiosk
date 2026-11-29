@@ -5,7 +5,7 @@ import { prefetchNaverMaps } from "../lib/naverMaps";
 import { prefetchBusArrivals } from "../services/jejuBus";
 import { prefetchTaxiEtas } from "../services/kakaoTaxiEta";
 import { KIOSK_FIXED_LOCATION, prefetchNearbyStores } from "../services/stores";
-import { prefetchVisitJejuTopSpots } from "../services/visitJeju";
+import { prefetchAllVisitJejuLocales } from "../services/visitJeju";
 import BottomStatusBar from "./BottomStatusBar";
 import IdleScreen from "./IdleScreen";
 import KeepAlivePages, { KEEP_ALIVE_PATHS } from "./KeepAlivePages";
@@ -35,7 +35,7 @@ export default function Layout() {
       KIOSK_FIXED_LOCATION.longitude,
       NEARBY_RADIUS_M,
     );
-    void prefetchVisitJejuTopSpots();
+    prefetchAllVisitJejuLocales();
     void prefetchJejuTourismMap();
     void prefetchBusArrivals();
     void prefetchTaxiEtas();

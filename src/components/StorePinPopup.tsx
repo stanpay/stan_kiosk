@@ -1,6 +1,13 @@
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import QRCode from "qrcode";
+import { useLanguage } from "../contexts/LanguageContext";
+import { useTranslatedKoreanText } from "../hooks/useTranslatedKoreanText";
+import {
+  STORE_UI_COPY,
+  localizedStoreArea,
+  localizedStoreCategory,
+} from "../lib/storeLabels";
 import { getStoreRedirectUrl, type NearbyStore } from "../services/stores";
 
 type StorePinPopupProps = {
@@ -9,6 +16,8 @@ type StorePinPopupProps = {
 };
 
 export default function StorePinPopup({ store, onClose }: StorePinPopupProps) {
+  const { language } = useLanguage();
+  const displayName = useTranslatedKoreanText(store.name, language);
   const [qrDataUrl, setQrDataUrl] = useState<string | null>(null);
   const detailUrl = getStoreRedirectUrl(store.id);
 
@@ -27,8 +36,10 @@ export default function StorePinPopup({ store, onClose }: StorePinPopupProps) {
     };
   }, [detailUrl]);
 
-  const host =
-    document.querySelector(".kiosk-frame") ?? document.body;
+  const host = document.querySelector(".kiosk-frame") ?? document.body;
+  const category = localizedStoreCategory(store.category, language);
+  const area = localizedStoreArea(store.area, language);
+  const meta = [store.distance, category, area].filter(Boolean).join(" · ");
 
   return createPortal(
     <div
@@ -39,7 +50,7 @@ export default function StorePinPopup({ store, onClose }: StorePinPopupProps) {
       <article
         role="dialog"
         aria-modal="true"
-        aria-label={store.name}
+        aria-label={displayName}
         className="flex w-[68cqw] max-h-[78cqh] flex-col overflow-hidden rounded-[1.6cqw] border border-slate-200 bg-white shadow-2xl"
         onClick={(event) => event.stopPropagation()}
       >
@@ -60,13 +71,9 @@ export default function StorePinPopup({ store, onClose }: StorePinPopupProps) {
         <div className="flex min-h-0 flex-1 flex-col gap-[1.2cqh] overflow-y-auto p-[3cqw]">
           <div>
             <h2 className="text-[2.8cqh] font-extrabold leading-snug text-slate-900">
-              {store.name}
+              {displayName}
             </h2>
-            <p className="mt-[0.6cqh] text-[1.9cqh] text-slate-500">
-              {store.distance}
-              {store.category ? ` · ${store.category}` : ""}
-              {store.area ? ` · ${store.area}` : ""}
-            </p>
+            <p className="mt-[0.6cqh] text-[1.9cqh] text-slate-500">{meta}</p>
           </div>
 
           <div className="flex flex-col items-center gap-[1cqh] rounded-[1.2cqw] bg-slate-50 px-[2.4cqw] py-[2cqh]">
@@ -74,15 +81,17 @@ export default function StorePinPopup({ store, onClose }: StorePinPopupProps) {
               {qrDataUrl ? (
                 <img
                   src={qrDataUrl}
-                  alt="상세보기 QR 코드"
+                  alt={STORE_UI_COPY.qrAlt[language]}
                   className="h-full w-full object-contain"
                 />
               ) : (
-                <span className="text-[1.6cqh] text-slate-400">QR 생성 중…</span>
+                <span className="text-[1.6cqh] text-slate-400">
+                  {STORE_UI_COPY.qrPending[language]}
+                </span>
               )}
             </div>
             <p className="text-center text-[1.8cqh] font-semibold text-slate-700">
-              QR을 스캔해 상세보기
+              {STORE_UI_COPY.qrHint[language]}
             </p>
           </div>
 
@@ -92,7 +101,7 @@ export default function StorePinPopup({ store, onClose }: StorePinPopupProps) {
               onClick={onClose}
               className="rounded-[0.8cqw] bg-slate-800 px-[3.2cqw] py-[1.1cqh] text-[1.9cqh] font-bold text-white"
             >
-              닫기
+              {STORE_UI_COPY.close[language]}
             </button>
           </div>
         </div>

@@ -2,6 +2,8 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useCloseOnIdle } from "../contexts/IdleContext";
 import { useLanguage } from "../contexts/LanguageContext";
+import type { LanguageCode } from "../lib/languages";
+import type { LocalizedText } from "../lib/i18n";
 import {
   FACILITIES,
   distanceMeters,
@@ -18,11 +20,40 @@ type KindFilter = "all" | FacilityKind;
 
 const KIND_FILTERS: KindFilter[] = ["all", "toilet", "parking"];
 
-const KIND_LABELS: Record<KindFilter, string> = {
-  all: "전체",
-  toilet: "화장실",
-  parking: "주차장",
+const KIND_LABELS: Record<KindFilter, LocalizedText> = {
+  all: { ko: "전체", en: "All", ja: "すべて", zh: "全部" },
+  toilet: { ko: "화장실", en: "Restroom", ja: "トイレ", zh: "洗手间" },
+  parking: { ko: "주차장", en: "Parking", ja: "駐車場", zh: "停车场" },
 };
+
+const FACILITY_COPY = {
+  here: { ko: "현재 위치", en: "You are here", ja: "現在地", zh: "当前位置" },
+  fromHere: {
+    ko: "현재 위치에서",
+    en: "From here",
+    ja: "現在地から",
+    zh: "距当前位置",
+  },
+  close: { ko: "닫기", en: "Close", ja: "閉じる", zh: "关闭" },
+  filterAria: {
+    ko: "편의시설 필터",
+    en: "Facility filter",
+    ja: "施設フィルター",
+    zh: "便民设施筛选",
+  },
+  loading: {
+    ko: "지도를 불러오는 중…",
+    en: "Loading map…",
+    ja: "地図を読み込み中…",
+    zh: "正在加载地图…",
+  },
+  loadError: {
+    ko: "지도를 불러오지 못했습니다.",
+    en: "Failed to load the map.",
+    ja: "地図を読み込めませんでした。",
+    zh: "无法加载地图。",
+  },
+} as const satisfies Record<string, LocalizedText>;
 
 const KIND_PIN_COLOR: Record<FacilityKind, string> = {
   toilet: "#0ea5e9",
@@ -35,10 +66,10 @@ type MarkerEntry = {
   facility: Facility;
 };
 
-function buildMyLocationPin() {
+function buildMyLocationPin(title: string) {
   const root = document.createElement("div");
   root.style.cssText = "position:absolute;width:0;height:0;pointer-events:none;";
-  root.title = "현재 위치";
+  root.title = title;
   const pulse = document.createElement("div");
   pulse.style.cssText =
     "position:absolute;width:28px;height:28px;transform:translate(-50%,-50%);border-radius:9999px;background:rgba(34,197,94,.25);";
@@ -50,8 +81,16 @@ function buildMyLocationPin() {
   return root;
 }
 
+function setFacilityPinLabel(content: HTMLElement, text: string) {
+  const label = content.querySelector(
+    "[data-pin-label]",
+  ) as HTMLElement | null;
+  if (label) label.textContent = text;
+}
+
 function buildFacilityPin(
   facility: Facility,
+  displayName: string,
   selected: boolean,
   onSelect: (id: string) => void,
 ) {
@@ -72,9 +111,10 @@ function buildFacilityPin(
     : `display:flex;align-items:center;background:${color};border-radius:8px;padding:4px 8px;box-shadow:0 2px 6px rgba(0,0,0,.3);white-space:nowrap;`;
 
   const label = document.createElement("span");
+  label.dataset.pinLabel = "1";
   label.style.cssText =
     "font-size:11px;font-weight:700;color:#fff;line-height:1.2;";
-  label.textContent = facility.name;
+  label.textContent = displayName;
   balloon.appendChild(label);
 
   const tail = document.createElement("div");
@@ -121,14 +161,18 @@ function styleMarkers(entries: MarkerEntry[], selectedId: string | null) {
 function FacilityPopup({
   facility,
   distanceLabel,
+  language,
   onClose,
 }: {
   facility: Facility;
   distanceLabel: string;
+  language: LanguageCode;
   onClose: () => void;
 }) {
   const host = document.querySelector(".kiosk-frame") ?? document.body;
-  const kindLabel = facility.kind === "toilet" ? "화장실" : "주차장";
+  const kindLabel = KIND_LABELS[facility.kind][language];
+  const name = facility.name[language];
+  const address = facility.address?.[language];
 
   return createPortal(
     <div
@@ -139,7 +183,7 @@ function FacilityPopup({
       <article
         role="dialog"
         aria-modal="true"
-        aria-label={facility.name}
+        aria-label={name}
         className="flex w-[68cqw] max-h-[78cqh] flex-col overflow-hidden rounded-[1.6cqw] border border-slate-200 bg-white shadow-2xl"
         onClick={(event) => event.stopPropagation()}
       >
@@ -149,16 +193,16 @@ function FacilityPopup({
               {kindLabel}
             </p>
             <h2 className="mt-[0.5cqh] text-[2.8cqh] font-extrabold leading-snug text-slate-900">
-              {facility.name}
+              {name}
             </h2>
             <p className="mt-[0.7cqh] text-[1.9cqh] text-slate-500">
-              현재 위치에서 {distanceLabel}
-              {facility.address ? ` · ${facility.address}` : ""}
+              {FACILITY_COPY.fromHere[language]} {distanceLabel}
+              {address ? ` · ${address}` : ""}
             </p>
           </div>
           <button
             type="button"
-            aria-label="닫기"
+            aria-label={FACILITY_COPY.close[language]}
             onClick={onClose}
             className="flex h-[5cqh] w-[5cqh] shrink-0 items-center justify-center rounded-full bg-slate-100 text-[2.4cqh] font-bold text-slate-700"
           >
@@ -177,9 +221,12 @@ export default function FacilityMapView({
   active?: boolean;
 }) {
   const { language } = useLanguage();
+  const languageRef = useRef(language);
+  languageRef.current = language;
   const mapContainerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<naver.maps.Map | null>(null);
   const markersRef = useRef<MarkerEntry[]>([]);
+  const myLocationMarkerRef = useRef<naver.maps.Marker | null>(null);
   const selectRef = useRef<(id: string) => void>(() => {});
   const visibleIdsRef = useRef<Set<string>>(new Set());
   const centerRef = useRef<naver.maps.LatLng | null>(null);
@@ -293,7 +340,7 @@ export default function FacilityMapView({
       setStatus("loading");
       setErrorMessage(null);
       try {
-        await loadNaverMaps(language);
+        await loadNaverMaps(languageRef.current);
         if (cancelled || !mapContainerRef.current || !window.naver?.maps) return;
 
         const naver = window.naver;
@@ -315,16 +362,19 @@ export default function FacilityMapView({
           styleMarkers(markersRef.current, null);
         });
 
-        new naver.maps.Marker({
+        const hereMarker = new naver.maps.Marker({
           position: center,
           map,
           zIndex: 100,
           clickable: false,
           icon: {
-            content: buildMyLocationPin(),
+            content: buildMyLocationPin(
+              FACILITY_COPY.here[languageRef.current],
+            ),
             anchor: new naver.maps.Point(0, 0),
           },
         });
+        myLocationMarkerRef.current = hereMarker;
 
         markersRef.current.forEach(({ marker }) => {
           try {
@@ -335,8 +385,11 @@ export default function FacilityMapView({
         });
 
         markersRef.current = FACILITIES.map((facility) => {
-          const content = buildFacilityPin(facility, false, (id) =>
-            selectRef.current(id),
+          const content = buildFacilityPin(
+            facility,
+            facility.name[languageRef.current],
+            false,
+            (id) => selectRef.current(id),
           );
           const marker = new naver.maps.Marker({
             position: new naver.maps.LatLng(
@@ -371,7 +424,9 @@ export default function FacilityMapView({
         if (cancelled) return;
         setStatus("error");
         setErrorMessage(
-          error instanceof Error ? error.message : "지도를 불러오지 못했습니다.",
+          error instanceof Error
+            ? error.message
+            : FACILITY_COPY.loadError[languageRef.current],
         );
       }
     };
@@ -388,9 +443,24 @@ export default function FacilityMapView({
         }
       });
       markersRef.current = [];
+      myLocationMarkerRef.current = null;
       mapRef.current = null;
       centerRef.current = null;
     };
+  }, []);
+
+  // 언어 변경 시 핀 라벨만 갱신 (지도 카메라 유지)
+  useEffect(() => {
+    const here = myLocationMarkerRef.current?.getIcon()?.content;
+    if (here instanceof HTMLElement) {
+      here.title = FACILITY_COPY.here[language];
+    }
+    markersRef.current.forEach(({ marker, facility }) => {
+      const content = marker.getIcon()?.content;
+      if (content instanceof HTMLElement) {
+        setFacilityPinLabel(content, facility.name[language]);
+      }
+    });
   }, [language]);
 
   return (
@@ -409,7 +479,7 @@ export default function FacilityMapView({
 
       {status === "loading" && (
         <div className="pointer-events-none absolute inset-0 flex items-center justify-center bg-slate-100/70 text-[2cqh] font-medium text-slate-700">
-          지도를 불러오는 중…
+          {FACILITY_COPY.loading[language]}
         </div>
       )}
 
@@ -423,6 +493,7 @@ export default function FacilityMapView({
         <FacilityPopup
           facility={selectedFacility}
           distanceLabel={selectedDistance}
+          language={language}
           onClose={closePopup}
         />
       ) : null}
@@ -431,7 +502,7 @@ export default function FacilityMapView({
         <div
           className="flex gap-[1cqw] overflow-x-auto [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
           role="toolbar"
-          aria-label="편의시설 필터"
+          aria-label={FACILITY_COPY.filterAria[language]}
         >
           {KIND_FILTERS.map((id) => {
             const active = kindFilter === id;
@@ -449,7 +520,7 @@ export default function FacilityMapView({
                 ].join(" ")}
               >
                 <span className="whitespace-nowrap">
-                  {KIND_LABELS[id]}
+                  {KIND_LABELS[id][language]}
                   {id !== "all"
                     ? ` ${FACILITIES.filter((f) => f.kind === id).length}`
                     : ` ${FACILITIES.length}`}

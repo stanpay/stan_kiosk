@@ -1,24 +1,15 @@
+import { useLanguage } from "../contexts/LanguageContext";
 import {
   STORE_AREA_FILTER_CHIP_ORDER,
   STORE_CATEGORY_CHIP_ORDER,
   type CategoryFilterChipId,
   type StoreAreaFilterChipId,
 } from "../lib/storeFilters";
-
-const AREA_LABELS: Record<StoreAreaFilterChipId, string> = {
-  all: "전체",
-  areaChilsungro: "칠성로상점가",
-  areaJungangro: "중앙로상점가",
-  areaUndergroundMall: "중앙지하상가",
-};
-
-const CATEGORY_LABELS: Record<CategoryFilterChipId, string> = {
-  all: "전체",
-  restaurant: "음식점",
-  cafe: "카페, 디저트",
-  shopping: "쇼핑",
-  other: "기타",
-};
+import {
+  STORE_AREA_LABELS,
+  STORE_CATEGORY_LABELS,
+  STORE_UI_COPY,
+} from "../lib/storeLabels";
 
 type StoreFilterBarProps = {
   areaChips: ReadonlySet<StoreAreaFilterChipId>;
@@ -90,20 +81,36 @@ export default function StoreFilterBar({
   onToggleArea,
   onToggleCategory,
 }: StoreFilterBarProps) {
+  const { language } = useLanguage();
+
+  const areaLabels = Object.fromEntries(
+    STORE_AREA_FILTER_CHIP_ORDER.map((id) => [
+      id,
+      STORE_AREA_LABELS[id][language],
+    ]),
+  ) as Record<StoreAreaFilterChipId, string>;
+
+  const categoryLabels = Object.fromEntries(
+    STORE_CATEGORY_CHIP_ORDER.map((id) => [
+      id,
+      STORE_CATEGORY_LABELS[id][language],
+    ]),
+  ) as Record<CategoryFilterChipId, string>;
+
   return (
     <div className="relative z-20 flex shrink-0 flex-col gap-[0.8cqh] border-t border-slate-200 bg-white/95 px-[2cqw] py-[1cqh] backdrop-blur">
       <ChipRow
-        ariaLabel="구역 필터"
+        ariaLabel={STORE_UI_COPY.areaFilterAria[language]}
         order={STORE_AREA_FILTER_CHIP_ORDER}
         activeChips={areaChips}
-        labelMap={AREA_LABELS}
+        labelMap={areaLabels}
         onToggle={onToggleArea}
       />
       <ChipRow
-        ariaLabel="카테고리 필터"
+        ariaLabel={STORE_UI_COPY.categoryFilterAria[language]}
         order={STORE_CATEGORY_CHIP_ORDER}
         activeChips={categoryChips}
-        labelMap={CATEGORY_LABELS}
+        labelMap={categoryLabels}
         onToggle={onToggleCategory}
       />
     </div>

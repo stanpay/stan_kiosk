@@ -15,6 +15,13 @@ import {
   type NearbyStore,
 } from "../services/stores";
 import { useNaverMapZoom } from "../hooks/useNaverMapZoom";
+import { useTranslatedKoreanText } from "../hooks/useTranslatedKoreanText";
+import type { LanguageCode } from "../lib/languages";
+import { translateKoText } from "../lib/koTranslate";
+import {
+  STORE_UI_COPY,
+  localizedStoreCategory,
+} from "../lib/storeLabels";
 import FitMarqueeText from "./FitMarqueeText";
 import MapZoomControls from "./MapZoomControls";
 import ScrollArrowControls from "./ScrollArrowControls";
@@ -40,10 +47,10 @@ function frameCurrentLocationBottomRight(
   map.panBy(new window.naver!.maps.Point(-offsetX, -offsetY));
 }
 
-function buildMyLocationPin() {
+function buildMyLocationPin(title: string) {
   const root = document.createElement("div");
   root.style.cssText = "position:absolute;width:0;height:0;pointer-events:none;";
-  root.title = "현재 위치";
+  root.title = title;
   const pulse = document.createElement("div");
   pulse.style.cssText =
     "position:absolute;width:28px;height:28px;transform:translate(-50%,-50%);border-radius:9999px;background:rgba(34,197,94,.25);";
@@ -61,8 +68,16 @@ type MarkerEntry = {
   store: NearbyStore;
 };
 
+function setPinLabelText(content: HTMLElement, text: string) {
+  const label = content.querySelector(
+    "[data-pin-label]",
+  ) as HTMLElement | null;
+  if (label) label.textContent = text;
+}
+
 function buildStorePin(
   store: NearbyStore,
+  displayName: string,
   selected: boolean,
   onSelect: (id: number) => void,
 ) {
@@ -80,8 +95,9 @@ function buildStorePin(
     : "display:flex;align-items:center;background:#2D8CFF;border-radius:8px;padding:4px 8px;box-shadow:0 2px 6px rgba(0,0,0,.3);white-space:nowrap;";
 
   const label = document.createElement("span");
+  label.dataset.pinLabel = "1";
   label.style.cssText = `font-size:${PIN_LABEL_FONT_SIZE_PX}px;font-weight:700;color:#fff;line-height:1.2;`;
-  label.textContent = store.name;
+  label.textContent = displayName;
   balloon.appendChild(label);
 
   const tail = document.createElement("div");
@@ -125,9 +141,12 @@ function styleMarkers(entries: MarkerEntry[], selectedId: number | null) {
 
 export default function StoreMapView({ active = true }: { active?: boolean }) {
   const { language } = useLanguage();
+  const languageRef = useRef(language);
+  languageRef.current = language;
   const mapContainerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<naver.maps.Map | null>(null);
   const markersRef = useRef<MarkerEntry[]>([]);
+  const myLocationMarkerRef = useRef<naver.maps.Marker | null>(null);
   const listRef = useRef<HTMLDivElement>(null);
   const selectRef = useRef<(id: number) => void>(() => {});
   const visibleIdsRef = useRef<Set<number>>(new Set());
@@ -233,7 +252,7 @@ export default function StoreMapView({ active = true }: { active?: boolean }) {
       setStatus("loading");
       setErrorMessage(null);
       try {
-        await loadNaverMaps(language);
+        await loadNaverMaps(languageRef.current);
         if (cancelled || !mapContainerRef.current || !window.naver?.maps) return;
 
         const naver = window.naver;
@@ -255,16 +274,19 @@ export default function StoreMapView({ active = true }: { active?: boolean }) {
           styleMarkers(markersRef.current, null);
         });
 
-        new naver.maps.Marker({
+        const hereMarker = new naver.maps.Marker({
           position: center,
           map,
           zIndex: 100,
           clickable: false,
           icon: {
-            content: buildMyLocationPin(),
+            content: buildMyLocationPin(
+              STORE_UI_COPY.here[languageRef.current],
+            ),
             anchor: new naver.maps.Point(0, 0),
           },
         });
+        myLocationMarkerRef.current = hereMarker;
 
         const nearby = await getNearbyStores(
           KIOSK_FIXED_LOCATION.latitude,
@@ -287,7 +309,7 @@ export default function StoreMapView({ active = true }: { active?: boolean }) {
         });
 
         markersRef.current = withCoords.map((store) => {
-          const content = buildStorePin(store, false, (id) =>
+          const content = buildStorePin(store, store.name, false, (id) =>
             selectRef.current(id),
           );
           const marker = new naver.maps.Marker({
@@ -320,7 +342,9 @@ export default function StoreMapView({ active = true }: { active?: boolean }) {
         if (cancelled) return;
         setStatus("error");
         setErrorMessage(
-          error instanceof Error ? error.message : "지도를 불러오지 못했습니다.",
+          error instanceof Error
+            ? error.message
+            : STORE_UI_COPY.loadError[languageRef.current],
         );
       }
     };
@@ -337,10 +361,53 @@ export default function StoreMapView({ active = true }: { active?: boolean }) {
         }
       });
       markersRef.current = [];
+      myLocationMarkerRef.current = null;
       mapRef.current = null;
       centerRef.current = null;
     };
+  }, []);
+
+  // 현재 위치 핀 title만 갱신 (지도 재생성 없음)
+  useEffect(() => {
+    const marker = myLocationMarkerRef.current;
+    const content = marker?.getIcon()?.content;
+    if (content instanceof HTMLElement) {
+      content.title = STORE_UI_COPY.here[language];
+    }
   }, [language]);
+
+  // 지도 핀 상호명 실시간 번역 (stan과 동일)
+  useEffect(() => {
+    if (status !== "ready" || markersRef.current.length === 0) return;
+
+    let cancelled = false;
+    const entries = markersRef.current;
+
+    if (language === "ko") {
+      entries.forEach(({ marker, store }) => {
+        const content = marker.getIcon()?.content;
+        if (content instanceof HTMLElement) {
+          setPinLabelText(content, store.name);
+        }
+      });
+      return;
+    }
+
+    void Promise.all(
+      entries.map(async ({ marker, store }) => {
+        const translated = await translateKoText(store.name, language);
+        if (cancelled) return;
+        const content = marker.getIcon()?.content;
+        if (content instanceof HTMLElement) {
+          setPinLabelText(content, translated);
+        }
+      }),
+    );
+
+    return () => {
+      cancelled = true;
+    };
+  }, [language, status, stores]);
 
   return (
     <section className="relative flex h-full min-h-0 w-full flex-col overflow-hidden bg-slate-200">
@@ -358,7 +425,7 @@ export default function StoreMapView({ active = true }: { active?: boolean }) {
 
       {status === "loading" && (
         <div className="pointer-events-none absolute inset-0 flex items-center justify-center bg-slate-100/70 text-[2cqh] font-medium text-slate-700">
-          지도를 불러오는 중…
+          {STORE_UI_COPY.loading[language]}
         </div>
       )}
 
@@ -386,12 +453,17 @@ export default function StoreMapView({ active = true }: { active?: boolean }) {
       <div className="z-10 flex h-[28%] min-h-[16cqh] flex-col border-t border-slate-200 bg-white shadow-[0_-4px_16px_rgba(0,0,0,0.08)]">
         <div className="flex shrink-0 items-center justify-between px-[2.2cqw] py-[0.9cqh]">
           <h2 className="text-[2cqh] font-bold text-slate-900">
-            주변 매장
+            {STORE_UI_COPY.nearby[language]}
             <span className="ml-[1cqw] text-[1.6cqh] font-semibold text-slate-500">
-              {filteredStores.length}곳
+              {filteredStores.length}
+              {STORE_UI_COPY.countSuffix[language]
+                ? STORE_UI_COPY.countSuffix[language]
+                : ""}
             </span>
           </h2>
-          <span className="text-[1.35cqh] text-slate-500">현재 위치 기준 2km</span>
+          <span className="text-[1.35cqh] text-slate-500">
+            {STORE_UI_COPY.radiusHint[language]}
+          </span>
         </div>
 
         <div className="relative min-h-0 flex-1">
@@ -399,46 +471,15 @@ export default function StoreMapView({ active = true }: { active?: boolean }) {
             ref={listRef}
             className="flex h-full min-h-0 gap-[1.4cqw] overflow-x-auto overflow-y-hidden px-[2.2cqw] pb-[1.2cqh] [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
           >
-            {filteredStores.map((store) => {
-              const selected = store.id === selectedId;
-              return (
-                <button
-                  key={store.id}
-                  type="button"
-                  data-store-card={store.id}
-                  onClick={() => selectRef.current(store.id)}
-                  className={[
-                    // 뷰포트에 카드 2장이 딱 들어가도록 (갭 1.4cqw 반영)
-                    "flex h-full w-[calc((100%-1.4cqw)/2)] shrink-0 flex-col overflow-hidden rounded-[1.2cqw] border text-left transition-colors",
-                    selected
-                      ? "border-orange-500 bg-orange-50 shadow-md"
-                      : "border-slate-200 bg-white",
-                  ].join(" ")}
-                >
-                  <div className="relative h-[58%] w-full shrink-0 overflow-hidden bg-slate-100">
-                    {store.image_url ? (
-                      <img
-                        src={store.image_url}
-                        alt=""
-                        className="absolute inset-0 h-full w-full object-cover"
-                        loading="lazy"
-                      />
-                    ) : (
-                      <div className="flex h-full items-center justify-center text-[1.5cqh] text-slate-400">
-                        No Image
-                      </div>
-                    )}
-                  </div>
-                  <div className="flex min-h-0 flex-1 flex-col justify-center gap-[0.3cqh] px-[1.4cqw] py-[0.8cqh]">
-                    <FitMarqueeText text={store.name} />
-                    <p className="truncate text-[1.35cqh] text-slate-500">
-                      {store.distance}
-                      {store.category ? ` · ${store.category}` : ""}
-                    </p>
-                  </div>
-                </button>
-              );
-            })}
+            {filteredStores.map((store) => (
+              <StoreListCard
+                key={store.id}
+                store={store}
+                selected={store.id === selectedId}
+                language={language}
+                onSelect={() => selectRef.current(store.id)}
+              />
+            ))}
           </div>
           <ScrollArrowControls
             scrollRef={listRef}
@@ -450,5 +491,58 @@ export default function StoreMapView({ active = true }: { active?: boolean }) {
         </div>
       </div>
     </section>
+  );
+}
+
+function StoreListCard({
+  store,
+  selected,
+  language,
+  onSelect,
+}: {
+  store: NearbyStore;
+  selected: boolean;
+  language: LanguageCode;
+  onSelect: () => void;
+}) {
+  const displayName = useTranslatedKoreanText(store.name, language);
+
+  return (
+    <button
+      type="button"
+      data-store-card={store.id}
+      onClick={onSelect}
+      className={[
+        // 뷰포트에 카드 2장이 딱 들어가도록 (갭 1.4cqw 반영)
+        "flex h-full w-[calc((100%-1.4cqw)/2)] shrink-0 flex-col overflow-hidden rounded-[1.2cqw] border text-left transition-colors",
+        selected
+          ? "border-orange-500 bg-orange-50 shadow-md"
+          : "border-slate-200 bg-white",
+      ].join(" ")}
+    >
+      <div className="relative h-[58%] w-full shrink-0 overflow-hidden bg-slate-100">
+        {store.image_url ? (
+          <img
+            src={store.image_url}
+            alt=""
+            className="absolute inset-0 h-full w-full object-cover"
+            loading="lazy"
+          />
+        ) : (
+          <div className="flex h-full items-center justify-center text-[1.5cqh] text-slate-400">
+            No Image
+          </div>
+        )}
+      </div>
+      <div className="flex min-h-0 flex-1 flex-col justify-center gap-[0.3cqh] px-[1.4cqw] py-[0.8cqh]">
+        <FitMarqueeText text={displayName} />
+        <p className="truncate text-[1.35cqh] text-slate-500">
+          {store.distance}
+          {store.category
+            ? ` · ${localizedStoreCategory(store.category, language)}`
+            : ""}
+        </p>
+      </div>
+    </button>
   );
 }

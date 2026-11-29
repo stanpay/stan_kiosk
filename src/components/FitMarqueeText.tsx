@@ -79,18 +79,25 @@ export default function FitMarqueeText({
 
   const marquee = marqueeDistance > 0;
 
+  const maxStep = fontStepsCqh[0] ?? 1.7;
+
   return (
     <div
       ref={containerRef}
-      className={["min-w-0 overflow-hidden", className].join(" ")}
+      className={[
+        "flex min-w-0 items-start overflow-hidden leading-none",
+        className,
+      ].join(" ")}
+      style={{ height: `${maxStep}cqh` }}
     >
       <span
         className={[
-          "block whitespace-nowrap text-left font-bold leading-none text-slate-900",
+          "block max-w-none whitespace-nowrap text-left font-bold leading-none text-slate-900",
           marquee ? "marquee-on-overflow" : "",
         ].join(" ")}
         style={{
           fontSize: `${fontCqh}cqh`,
+          lineHeight: 1,
           ...(marquee
             ? ({
                 "--marquee-distance": `${marqueeDistance}px`,

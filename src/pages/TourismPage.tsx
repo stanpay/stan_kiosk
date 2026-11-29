@@ -12,6 +12,7 @@ import {
   TOURISM_REGION_LABELS,
   type TourismRegionId,
 } from "../data/tourism";
+import { TOURISM_UI_COPY } from "../data/tourismUi";
 import {
   fetchVisitJejuTopSpots,
   getCachedVisitJejuTopSpots,
@@ -86,7 +87,7 @@ export default function TourismPage({
   active?: boolean;
 }) {
   const { language } = useLanguage();
-  const cached = getCachedVisitJejuTopSpots();
+  const cached = getCachedVisitJejuTopSpots(language);
   const [selectedId, setSelectedId] = useState<TourismRegionId | null>("jeju-si");
   const [spotsByRegion, setSpotsByRegion] = useState<VisitJejuSpotsByRegion>(
     () => cached?.byRegion ?? {},
@@ -98,13 +99,17 @@ export default function TourismPage({
   const isIdle = useCloseOnIdle(() => setSelectedSpot(null));
 
   useEffect(() => {
-    if (cached) {
-      setSpotsByRegion(cached.byRegion);
+    const hit = getCachedVisitJejuTopSpots(language);
+    if (hit) {
+      setSpotsByRegion(hit.byRegion);
       setLoading(false);
+      setLoadError(false);
       return;
     }
+
     let cancelled = false;
-    fetchVisitJejuTopSpots()
+    setLoading(true);
+    fetchVisitJejuTopSpots(language)
       .then((result) => {
         if (cancelled) return;
         setSpotsByRegion(result.byRegion);
@@ -119,11 +124,15 @@ export default function TourismPage({
     return () => {
       cancelled = true;
     };
-  }, [cached]);
+  }, [language]);
 
   useEffect(() => {
     listRef.current?.scrollTo({ top: 0 });
   }, [selectedId]);
+
+  useEffect(() => {
+    setSelectedSpot(null);
+  }, [language]);
 
   const spots = useMemo(
     () => (selectedId ? (spotsByRegion[selectedId] ?? []) : []),
@@ -149,14 +158,14 @@ export default function TourismPage({
       <div className="flex min-h-0 flex-1 flex-col border-t border-slate-200/80 bg-white">
         <div className="flex shrink-0 items-center justify-between px-[1.2cqw] py-[0.75cqh]">
           <p className="text-[1.55cqh] font-bold text-slate-800">
-            {selectedId ? regionLabel : "관광지"}
+            {selectedId ? regionLabel : TOURISM_UI_COPY.spots[language]}
           </p>
           <p className="text-[1.25cqh] text-slate-500">
             {selectedId
-              ? `좋아요순 ${spots.length}곳`
+              ? `${TOURISM_UI_COPY.byLikes[language]} ${spots.length}${TOURISM_UI_COPY.countSuffix[language]}`
               : loading
-                ? "불러오는 중…"
-                : "위에서 구역을 선택하세요"}
+                ? TOURISM_UI_COPY.loading[language]
+                : TOURISM_UI_COPY.pickRegion[language]}
           </p>
         </div>
 
@@ -167,11 +176,11 @@ export default function TourismPage({
           >
             {loading ? (
               <p className="flex min-h-[14cqh] items-center justify-center text-[1.45cqh] text-slate-400">
-                관광지 불러오는 중…
+                {TOURISM_UI_COPY.loadingList[language]}
               </p>
             ) : loadError ? (
               <p className="flex min-h-[14cqh] items-center justify-center text-[1.45cqh] text-slate-500">
-                관광지 목록을 불러오지 못했습니다
+                {TOURISM_UI_COPY.loadError[language]}
               </p>
             ) : !selectedId ? (
               <div className="flex min-h-[14cqh] flex-col items-center justify-center text-center">
@@ -181,7 +190,7 @@ export default function TourismPage({
               </div>
             ) : spots.length === 0 ? (
               <p className="flex min-h-[14cqh] items-center justify-center text-[1.45cqh] text-slate-500">
-                {regionLabel} — 좋아요 상위 200위 내 관광지가 없습니다
+                {regionLabel} — {TOURISM_UI_COPY.emptyInTop[language]}
               </p>
             ) : (
               <ul className="grid grid-cols-2 gap-[1cqw]">

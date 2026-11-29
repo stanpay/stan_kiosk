@@ -48,6 +48,7 @@ function buildHerePin(label: string) {
   dot.style.cssText =
     "position:absolute;width:14px;height:14px;transform:translate(-50%,-50%);border-radius:9999px;background:#22c55e;border:2.5px solid #fff;box-shadow:0 1px 4px rgba(0,0,0,.3);";
   const tag = document.createElement("div");
+  tag.dataset.hereLabel = "1";
   // 동문시장[북]과 겹치지 않도록 라벨을 점 아래로
   tag.style.cssText =
     "position:absolute;transform:translate(-50%,60%);background:#166534;color:#fff;font-size:11px;font-weight:700;padding:3px 7px;border-radius:6px;white-space:nowrap;box-shadow:0 1px 4px rgba(0,0,0,.25);";
@@ -87,6 +88,7 @@ function buildTaxiPin(stop: TaxiMapStop, label: string, selected: boolean) {
   mark.textContent = "T";
 
   const text = document.createElement("span");
+  text.dataset.pinLabel = "1";
   text.style.cssText =
     "font-size:12px;font-weight:700;color:#fff;line-height:1.2;";
   text.textContent = label;
@@ -142,6 +144,7 @@ function buildStopPin(stop: BusMapStop, label: string, selected: boolean) {
   mark.textContent = "B";
 
   const text = document.createElement("span");
+  text.dataset.pinLabel = "1";
   text.style.cssText =
     "font-size:12px;font-weight:700;color:#fff;line-height:1.2;";
   text.textContent = label;
@@ -212,9 +215,12 @@ function styleStopMarkers(
 
 export default function BusStopMapView({ active = true }: { active?: boolean }) {
   const { language } = useLanguage();
+  const languageRef = useRef(language);
+  languageRef.current = language;
   const mapContainerRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<naver.maps.Map | null>(null);
   const markersRef = useRef<MapMarkerEntry[]>([]);
+  const myLocationMarkerRef = useRef<naver.maps.Marker | null>(null);
   const selectedIdRef = useRef<string | null>(null);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [status, setStatus] = useState<"loading" | "ready" | "error">(
@@ -254,7 +260,7 @@ export default function BusStopMapView({ active = true }: { active?: boolean }) 
       setStatus("loading");
       setErrorMessage(null);
       try {
-        await loadNaverMaps(language);
+        await loadNaverMaps(languageRef.current);
         if (cancelled || !mapContainerRef.current || !window.naver?.maps) return;
 
         const naver = window.naver;
@@ -305,21 +311,22 @@ export default function BusStopMapView({ active = true }: { active?: boolean }) 
           styleStopMarkers(markersRef.current, null);
         });
 
-        new naver.maps.Marker({
+        const hereMarker = new naver.maps.Marker({
           position: here,
           map,
           zIndex: 100,
           clickable: false,
           icon: {
-            content: buildHerePin(COPY.here[language]),
+            content: buildHerePin(COPY.here[languageRef.current]),
             anchor: new naver.maps.Point(0, 0),
           },
         });
+        myLocationMarkerRef.current = hereMarker;
 
         const busEntries: MapMarkerEntry[] = BUS_MAP_STOPS.map((stop) => {
           const content = buildStopPin(
             stop,
-            stop.mapLabel[language],
+            stop.mapLabel[languageRef.current],
             false,
           );
           content.addEventListener("click", (ev) => {
@@ -345,7 +352,7 @@ export default function BusStopMapView({ active = true }: { active?: boolean }) 
         const taxiEntries: MapMarkerEntry[] = TAXI_MAP_STOPS.map((stop) => {
           const content = buildTaxiPin(
             stop,
-            stop.mapLabel[language],
+            stop.mapLabel[languageRef.current],
             false,
           );
           content.addEventListener("click", (ev) => {
@@ -388,7 +395,9 @@ export default function BusStopMapView({ active = true }: { active?: boolean }) 
         if (cancelled) return;
         setStatus("error");
         setErrorMessage(
-          err instanceof Error ? err.message : COPY.error[language],
+          err instanceof Error
+            ? err.message
+            : COPY.error[languageRef.current],
         );
       }
     };
@@ -396,8 +405,29 @@ export default function BusStopMapView({ active = true }: { active?: boolean }) 
     void run();
     return () => {
       cancelled = true;
+      myLocationMarkerRef.current = null;
     };
+  }, []);
+
+  // 언어 변경 시 핀 라벨만 갱신 (지도 카메라 유지)
+  useEffect(() => {
+    const here = myLocationMarkerRef.current?.getIcon()?.content;
+    if (here instanceof HTMLElement) {
+      const tag = here.querySelector(
+        "[data-here-label]",
+      ) as HTMLElement | null;
+      if (tag) tag.textContent = COPY.here[language];
+    }
+    for (const entry of markersRef.current) {
+      const content = entry.marker.getIcon()?.content;
+      if (!(content instanceof HTMLElement)) continue;
+      const label = content.querySelector(
+        "[data-pin-label]",
+      ) as HTMLElement | null;
+      if (label) label.textContent = entry.stop.mapLabel[language];
+    }
   }, [language]);
+
 
   const selectedBus =
     BUS_MAP_STOPS.find((s) => s.id === selectedId) ?? null;
