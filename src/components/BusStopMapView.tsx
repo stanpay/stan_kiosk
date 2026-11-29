@@ -19,10 +19,10 @@ const COPY = {
     zh: "当前位置",
   },
   taxiNear: {
-    ko: "동문시장 · 택시승차대",
-    en: "Dongmun Market · Taxi stand",
-    ja: "東門市場 · タクシー乗場",
-    zh: "东门市场 · 出租车候车处",
+    ko: "동문시장 · 택시정류장",
+    en: "Dongmun Market · Taxi stop",
+    ja: "東門市場 · タクシー停留所",
+    zh: "东门市场 · 出租车车站",
   },
   loading: {
     ko: "지도를 불러오는 중…",
