@@ -4,6 +4,7 @@ import {
   BUS_STATION_IDS,
   type BusCorridorRow,
 } from "../data/transportBus";
+import { BUS_ROUTE_NUM_BY_ID } from "../data/busRouteNumById";
 
 export type BusArrival = {
   routeId: string;
@@ -19,8 +20,6 @@ export type StopArrivals = {
 };
 
 export type BusArrivalsByStation = Record<string, StopArrivals>;
-
-let routeNumByIdPromise: Promise<Map<string, string>> | null = null;
 
 function textOf(el: Element | null, tag: string): string {
   const node = el?.getElementsByTagName(tag)?.item(0);
@@ -49,25 +48,13 @@ async function fetchJejuBis(path: string, params: Record<string, string>) {
   return response.text();
 }
 
-async function loadRouteNumById(): Promise<Map<string, string>> {
-  const xml = await fetchJejuBis("/OpenAPI/service/bis/Bus", {});
-  const map = new Map<string, string>();
-  for (const item of parseXmlItems(xml)) {
-    const routeId = textOf(item, "routeId");
-    const routeNum = textOf(item, "routeNum");
-    if (routeId && routeNum) map.set(routeId, routeNum);
-  }
-  return map;
-}
-
-function getRouteNumById(): Promise<Map<string, string>> {
-  if (!routeNumByIdPromise) {
-    routeNumByIdPromise = loadRouteNumById().catch((err) => {
-      routeNumByIdPromise = null;
-      throw err;
-    });
-  }
-  return routeNumByIdPromise;
+function resolveRouteNum(routeId: string, item: Element): string {
+  return (
+    BUS_ROUTE_NUM_BY_ID[routeId] ||
+    textOf(item, "routeNum") ||
+    textOf(item, "routeno") ||
+    ""
+  );
 }
 
 function parsePredictMinutes(raw: string): number | null {
@@ -78,10 +65,7 @@ function parsePredictMinutes(raw: string): number | null {
   return match ? Number(match[1]) : null;
 }
 
-async function fetchArrivalsForStation(
-  stationId: string,
-  routeNumById: Map<string, string>,
-): Promise<StopArrivals> {
+async function fetchArrivalsForStation(stationId: string): Promise<StopArrivals> {
   const xml = await fetchJejuBis("/OpenAPI/service/bis/BusArrives", {
     station: stationId,
   });
@@ -89,11 +73,7 @@ async function fetchArrivalsForStation(
   const arrivals: BusArrival[] = [];
   for (const item of parseXmlItems(xml)) {
     const routeId = textOf(item, "routeId");
-    const routeNum =
-      routeNumById.get(routeId) ||
-      textOf(item, "routeNum") ||
-      textOf(item, "routeno") ||
-      "";
+    const routeNum = resolveRouteNum(routeId, item);
     const predictMinutes = parsePredictMinutes(textOf(item, "predictTravTm"));
     if (!routeNum || predictMinutes == null) continue;
 
@@ -173,11 +153,9 @@ export function mapArrivalsToCorridors(
 }
 
 async function loadBusArrivals(): Promise<BusArrivalsByStation> {
-  const routeNumById = await getRouteNumById();
+  // 정류장별 도착만 호출 (전체 Bus 목록 1.3MB는 정적 routeId 맵으로 대체)
   const results = await Promise.all(
-    BUS_STATION_IDS.map((stationId) =>
-      fetchArrivalsForStation(stationId, routeNumById),
-    ),
+    BUS_STATION_IDS.map((stationId) => fetchArrivalsForStation(stationId)),
   );
 
   const byStation: BusArrivalsByStation = {};

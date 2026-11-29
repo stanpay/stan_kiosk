@@ -208,6 +208,7 @@ function BusPanel({
     () => cached,
   );
   const [loading, setLoading] = useState(() => !cached);
+  const [error, setError] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -219,9 +220,11 @@ function BusPanel({
         );
         if (cancelled) return;
         setArrivals(data);
+        setError(false);
         setLoading(false);
       } catch {
         if (cancelled) return;
+        setError(true);
         setLoading(false);
       }
     };
@@ -239,6 +242,15 @@ function BusPanel({
       window.clearInterval(id);
     };
   }, [active]);
+
+  const errorLabel =
+    language === "en"
+      ? "Could not load bus arrivals"
+      : language === "ja"
+        ? "バス到着情報を取得できませんでした"
+        : language === "zh"
+          ? "无法加载公交到站信息"
+          : "버스 도착 정보를 불러오지 못했습니다";
 
   return (
     <div className="flex h-full min-h-0 flex-col gap-[0.6cqh] overflow-hidden p-[0.9cqw]">
@@ -258,6 +270,12 @@ function BusPanel({
           </div>
         ))}
       </div>
+
+      {error && !arrivals ? (
+        <p className="shrink-0 text-center text-[1.2cqh] text-rose-600">
+          {errorLabel}
+        </p>
+      ) : null}
 
       <div className="flex min-h-0 flex-1 flex-col gap-[0.7cqh] overflow-hidden">
         {BUS_STOP_GROUPS.map((group) => (

@@ -1,9 +1,16 @@
 import type { VercelRequest, VercelResponse } from "@vercel/node";
 
+export const config = {
+  maxDuration: 30,
+};
+
 /**
  * 제주버스 BIS CORS 우회 프록시
  * vercel.json rewrite:
  *   /api/jeju-bus/:path* → /api/jeju-bus-proxy?path=:path*
+ *
+ * serviceKey 는 Encoding 키(% 포함)라 URLSearchParams 로 다시 넣으면
+ * 이중 인코딩될 수 있어, 원문 쿼리에서 그대로 이어 붙인다.
  */
 export default async function handler(req: VercelRequest, res: VercelResponse) {
   if (req.method !== "GET" && req.method !== "HEAD") {
@@ -18,18 +25,24 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     return;
   }
 
-  const url = new URL(String(path).replace(/^\//, ""), "http://busopen.jeju.go.kr/");
-  for (const [key, value] of Object.entries(req.query)) {
-    if (key === "path" || value == null) continue;
-    if (Array.isArray(value)) {
-      for (const item of value) url.searchParams.append(key, item);
-    } else {
-      url.searchParams.set(key, value);
+  const incoming = new URL(req.url || "/", "http://localhost");
+  const upstream = new URL(
+    String(path).replace(/^\//, ""),
+    "http://busopen.jeju.go.kr/",
+  );
+
+  for (const [key, value] of incoming.searchParams.entries()) {
+    if (key === "path") continue;
+    // Encoding 키는 이미 % 인코딩된 채로 올 수 있음 → 추가 인코딩 금지
+    if (key === "serviceKey") {
+      upstream.searchParams.append(key, value);
+      continue;
     }
+    upstream.searchParams.append(key, value);
   }
 
   try {
-    const response = await fetch(url.toString(), {
+    const response = await fetch(upstream.toString(), {
       method: req.method,
       headers: {
         Accept: "*/*",
@@ -48,11 +61,11 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     );
     res.send(body);
   } catch (err) {
-    console.error("[jeju-bus]", url.toString(), err);
+    console.error("[jeju-bus]", upstream.toString(), err);
     res.status(502).json({
       error: "Upstream request failed",
       detail: err instanceof Error ? err.message : String(err),
-      upstream: url.toString(),
+      upstream: upstream.toString(),
     });
   }
 }
