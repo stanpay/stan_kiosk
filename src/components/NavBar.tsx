@@ -105,7 +105,7 @@ const NAV_ITEMS: NavItem[] = [
   {
     to: "/map",
     lines: {
-      ko: ["원도심", "맛집지도"],
+      ko: ["원도심", "맛집 지도"],
       en: ["Old Town", "Food Map"],
       ja: ["旧市街", "グルメ地図"],
       zh: ["旧城区", "美食地图"],
