@@ -18,14 +18,39 @@ type StoreFilterBarProps = {
   onToggleCategory: (id: CategoryFilterChipId) => void;
 };
 
+/** 안내지도 범례: 칠성로(#91D1D3) · 중앙로(#F7D180) · 지하상가(#6A9C6D) */
+const AREA_CHIP_COLORS: Partial<
+  Record<StoreAreaFilterChipId, { idle: string; active: string }>
+> = {
+  areaChilsungro: {
+    idle: "border-[#6bb8bb] bg-[#e8f6f6] text-[#2a6e71]",
+    active: "border-[#6bb8bb] bg-[#91D1D3] text-[#1a4a4c] shadow-sm",
+  },
+  areaJungangro: {
+    idle: "border-[#e0b45a] bg-[#fdf6e6] text-[#8a5f10]",
+    active: "border-[#e0b45a] bg-[#F7D180] text-[#5c3d08] shadow-sm",
+  },
+  areaUndergroundMall: {
+    idle: "border-[#508a53] bg-[#e8f1e9] text-[#2f5231]",
+    active: "border-[#508a53] bg-[#6A9C6D] text-white shadow-sm",
+  },
+};
+
+const DEFAULT_CHIP_COLORS = {
+  idle: "border-slate-300 bg-white text-slate-800",
+  active: "border-slate-900 bg-slate-900 text-white shadow-sm",
+};
+
 function ChipButton({
   active,
   label,
   onClick,
+  colors = DEFAULT_CHIP_COLORS,
 }: {
   active: boolean;
   label: string;
   onClick: () => void;
+  colors?: { idle: string; active: string };
 }) {
   return (
     <button
@@ -34,9 +59,7 @@ function ChipButton({
       onClick={onClick}
       className={[
         "flex shrink-0 items-center justify-center rounded-full border px-[2.2cqw] py-[0.7cqh] text-[1.45cqh] font-semibold transition-colors",
-        active
-          ? "border-slate-900 bg-slate-900 text-white shadow-sm"
-          : "border-slate-300 bg-white text-slate-800",
+        active ? colors.active : colors.idle,
       ].join(" ")}
     >
       <span className="whitespace-nowrap">{label}</span>
@@ -50,12 +73,14 @@ function ChipRow<T extends string>({
   activeChips,
   labelMap,
   onToggle,
+  colorMap,
 }: {
   ariaLabel: string;
   order: readonly T[];
   activeChips: ReadonlySet<T>;
   labelMap: Record<T, string>;
   onToggle: (id: T) => void;
+  colorMap?: Partial<Record<T, { idle: string; active: string }>>;
 }) {
   return (
     <div
@@ -69,6 +94,7 @@ function ChipRow<T extends string>({
           active={activeChips.has(id)}
           label={labelMap[id]}
           onClick={() => onToggle(id)}
+          colors={colorMap?.[id]}
         />
       ))}
     </div>
@@ -105,6 +131,7 @@ export default function StoreFilterBar({
         activeChips={areaChips}
         labelMap={areaLabels}
         onToggle={onToggleArea}
+        colorMap={AREA_CHIP_COLORS}
       />
       <ChipRow
         ariaLabel={STORE_UI_COPY.categoryFilterAria[language]}

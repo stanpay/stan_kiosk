@@ -5,6 +5,10 @@ import { TAXI_MAP_STOPS, type TaxiMapStop } from "../data/transportTaxi";
 import { useNaverMapZoom } from "../hooks/useNaverMapZoom";
 import type { LanguageCode } from "../lib/languages";
 import { loadNaverMaps } from "../lib/naverMaps";
+import {
+  attachShoppingAreaOverlays,
+  type ShoppingAreaOverlayHandle,
+} from "../lib/shoppingAreaOverlays";
 import { KIOSK_FIXED_LOCATION } from "../services/stores";
 import MapZoomControls from "./MapZoomControls";
 
@@ -219,6 +223,7 @@ export default function BusStopMapView({ active = true }: { active?: boolean }) 
   languageRef.current = language;
   const mapContainerRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<naver.maps.Map | null>(null);
+  const areaOverlaysRef = useRef<ShoppingAreaOverlayHandle | null>(null);
   const markersRef = useRef<MapMarkerEntry[]>([]);
   const myLocationMarkerRef = useRef<naver.maps.Marker | null>(null);
   const selectedIdRef = useRef<string | null>(null);
@@ -305,6 +310,8 @@ export default function BusStopMapView({ active = true }: { active?: boolean }) 
           minZoom: 13,
         });
         mapRef.current = map;
+        areaOverlaysRef.current?.clear();
+        areaOverlaysRef.current = attachShoppingAreaOverlays(map);
 
         naver.maps.Event.addListener(map, "click", () => {
           setSelectedId(null);
@@ -405,6 +412,8 @@ export default function BusStopMapView({ active = true }: { active?: boolean }) 
     void run();
     return () => {
       cancelled = true;
+      areaOverlaysRef.current?.clear();
+      areaOverlaysRef.current = null;
       myLocationMarkerRef.current = null;
     };
   }, []);

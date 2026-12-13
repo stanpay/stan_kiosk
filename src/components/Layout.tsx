@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Outlet, useLocation, useNavigate } from "react-router-dom";
 import { IdleProvider } from "../contexts/IdleContext";
+import { useReachMode } from "../contexts/ReachModeContext";
 import { prefetchNaverMaps } from "../lib/naverMaps";
 import { prefetchBusArrivals } from "../services/jejuBus";
 import { prefetchTaxiEtas } from "../services/kakaoTaxiEta";
@@ -22,6 +23,7 @@ const NEARBY_RADIUS_M = 2000;
 export default function Layout() {
   const { pathname } = useLocation();
   const navigate = useNavigate();
+  const { isReachMode, setReachMode } = useReachMode();
   const isFullBleed = FULL_BLEED_PATHS.has(pathname);
   const isKeepAlive = KEEP_ALIVE_PATHS.has(pathname);
   const [isIdle, setIsIdle] = useState(true);
@@ -58,11 +60,12 @@ export default function Layout() {
   // 대기 진입 시 홈으로 미리 이동 → 해제 때 네비 상태가 이미 맞춰져 있음
   useEffect(() => {
     if (!isIdle) return;
+    setReachMode(false);
     if (pathname !== "/") {
       navigate("/", { replace: true });
     }
     clearIdleTimer();
-  }, [isIdle, pathname, navigate, clearIdleTimer]);
+  }, [isIdle, pathname, navigate, clearIdleTimer, setReachMode]);
 
   const dismissIdle = useCallback(() => {
     setIsIdle(false);
@@ -85,8 +88,18 @@ export default function Layout() {
 
   return (
     <IdleProvider isIdle={isIdle}>
-      <div className="flex h-screen w-screen items-center justify-center overflow-hidden bg-neutral-900">
-        <div className="kiosk-frame relative flex flex-col overflow-hidden bg-slate-100 shadow-2xl">
+      <div
+        className={[
+          "flex h-screen w-screen justify-center overflow-hidden bg-neutral-900",
+          isReachMode ? "items-end" : "items-center",
+        ].join(" ")}
+      >
+        <div
+          className={[
+            "kiosk-frame relative flex flex-col overflow-hidden bg-slate-100 shadow-2xl",
+            isReachMode ? "kiosk-frame--reach" : "",
+          ].join(" ")}
+        >
           {isIdle && <IdleScreen onDismiss={dismissIdle} />}
 
           <TopStatusBar />

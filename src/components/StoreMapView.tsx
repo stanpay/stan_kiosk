@@ -3,6 +3,10 @@ import { useCloseOnIdle } from "../contexts/IdleContext";
 import { useLanguage } from "../contexts/LanguageContext";
 import { loadNaverMaps } from "../lib/naverMaps";
 import {
+  attachShoppingAreaOverlays,
+  type ShoppingAreaOverlayHandle,
+} from "../lib/shoppingAreaOverlays";
+import {
   storeMatchesAllChipFilters,
   toggleChipSelection,
   type CategoryFilterChipId,
@@ -143,8 +147,10 @@ export default function StoreMapView({ active = true }: { active?: boolean }) {
   const { language } = useLanguage();
   const languageRef = useRef(language);
   languageRef.current = language;
+
   const mapContainerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<naver.maps.Map | null>(null);
+  const areaOverlaysRef = useRef<ShoppingAreaOverlayHandle | null>(null);
   const markersRef = useRef<MarkerEntry[]>([]);
   const myLocationMarkerRef = useRef<naver.maps.Marker | null>(null);
   const listRef = useRef<HTMLDivElement>(null);
@@ -268,6 +274,8 @@ export default function StoreMapView({ active = true }: { active?: boolean }) {
           minZoom: 12,
         });
         mapRef.current = map;
+        areaOverlaysRef.current?.clear();
+        areaOverlaysRef.current = attachShoppingAreaOverlays(map);
 
         naver.maps.Event.addListener(map, "click", () => {
           setSelectedId(null);
@@ -353,6 +361,8 @@ export default function StoreMapView({ active = true }: { active?: boolean }) {
 
     return () => {
       cancelled = true;
+      areaOverlaysRef.current?.clear();
+      areaOverlaysRef.current = null;
       markersRef.current.forEach(({ marker }) => {
         try {
           marker.setMap(null);

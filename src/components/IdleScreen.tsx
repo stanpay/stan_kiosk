@@ -1,3 +1,20 @@
+import { useLanguage } from "../contexts/LanguageContext";
+import type { LanguageCode } from "../lib/languages";
+
+const MAP_SRC: Record<LanguageCode, string> = {
+  ko: "/banners/downtown-food-map-ko.webp",
+  en: "/banners/downtown-food-map-en.webp",
+  ja: "/banners/downtown-food-map-ja.webp",
+  zh: "/banners/downtown-food-map-zh.webp",
+};
+
+const MAP_ALT: Record<LanguageCode, string> = {
+  ko: "원도심 맛집지도",
+  en: "Old Downtown Food Map",
+  ja: "旧市街グルメマップ",
+  zh: "原都心美食地图",
+};
+
 type IdleScreenProps = {
   onDismiss: () => void;
 };
@@ -55,6 +72,8 @@ function TouchIcon({ className }: { className?: string }) {
 }
 
 export default function IdleScreen({ onDismiss }: IdleScreenProps) {
+  const { language } = useLanguage();
+
   return (
     <button
       type="button"
@@ -64,8 +83,8 @@ export default function IdleScreen({ onDismiss }: IdleScreenProps) {
     >
       <div className="flex min-h-0 w-full flex-1 items-center justify-center px-[3cqw] pb-[16cqh] pt-[2cqh]">
         <img
-          src="/banners/downtown-food-map.webp"
-          alt="원도심 맛집지도"
+          src={MAP_SRC[language]}
+          alt={MAP_ALT[language]}
           className="max-h-full max-w-full object-contain"
           draggable={false}
         />

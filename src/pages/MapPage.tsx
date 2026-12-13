@@ -7,12 +7,27 @@ import {
 } from "react";
 import MapPanControls from "../components/MapPanControls";
 import MapZoomControls from "../components/MapZoomControls";
+import { useLanguage } from "../contexts/LanguageContext";
 import { useDragPan } from "../hooks/useDragPan";
+import type { LanguageCode } from "../lib/languages";
 
 const MIN_ZOOM = 1;
 const MAX_ZOOM = 3;
 const ZOOM_STEP = 0.25;
-const MAP_SRC = "/banners/downtown-food-map.webp";
+
+const MAP_SRC: Record<LanguageCode, string> = {
+  ko: "/banners/downtown-food-map-ko.webp",
+  en: "/banners/downtown-food-map-en.webp",
+  ja: "/banners/downtown-food-map-ja.webp",
+  zh: "/banners/downtown-food-map-zh.webp",
+};
+
+const MAP_ALT: Record<LanguageCode, string> = {
+  ko: "원도심 맛집지도",
+  en: "Old Downtown Food Map",
+  ja: "旧市街グルメマップ",
+  zh: "原都心美食地图",
+};
 
 type Size = { width: number; height: number };
 type FocalPoint = { relX: number; relY: number };
@@ -39,6 +54,9 @@ function clamp01(n: number) {
 }
 
 export default function MapPage() {
+  const { language } = useLanguage();
+  const mapSrc = MAP_SRC[language];
+
   const viewportRef = useRef<HTMLDivElement>(null);
   const naturalRef = useRef<Size>({ width: 0, height: 0 });
   const zoomRef = useRef(MIN_ZOOM);
@@ -71,13 +89,15 @@ export default function MapPage() {
         width: img.naturalWidth,
         height: img.naturalHeight,
       };
+      pendingFocusRef.current = { relX: 0.5, relY: 0.5 };
+      setZoom(MIN_ZOOM);
       const vp = viewportRef.current;
       if (vp) {
         syncSizes({ width: vp.clientWidth, height: vp.clientHeight });
       }
     };
-    img.src = MAP_SRC;
-  }, [syncSizes]);
+    img.src = mapSrc;
+  }, [mapSrc, syncSizes]);
 
   useEffect(() => {
     const vp = viewportRef.current;
@@ -174,8 +194,8 @@ export default function MapPage() {
             }}
           >
             <img
-              src={MAP_SRC}
-              alt="원도심 맛집지도"
+              src={mapSrc}
+              alt={MAP_ALT[language]}
               draggable={false}
               className="block max-w-none select-none"
               style={{ width: contentW, height: contentH }}

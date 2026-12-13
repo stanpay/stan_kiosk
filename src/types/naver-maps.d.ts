@@ -34,6 +34,8 @@ declare namespace naver.maps {
   /** 옵션 객체는 SDK 문서 기준으로 종류가 많아 느슨하게 둔다 */
   type MapOptions = Record<string, unknown>;
   type MarkerOptions = Record<string, unknown>;
+  type PolygonOptions = Record<string, unknown>;
+  type PolylineOptions = Record<string, unknown>;
 
   class Map {
     constructor(element: HTMLElement | string, options?: MapOptions);
@@ -65,6 +67,24 @@ declare namespace naver.maps {
     setZIndex(zIndex: number): void;
     getPosition(): LatLng;
     getIcon(): MarkerIcon | undefined;
+  }
+
+  class Polygon {
+    constructor(options: PolygonOptions);
+    setMap(map: Map | null): void;
+    getMap(): Map | null;
+    setOptions(options: PolygonOptions | string, value?: unknown): void;
+    setPaths(paths: LatLng[] | LatLng[][]): void;
+    getPaths(): unknown;
+  }
+
+  class Polyline {
+    constructor(options: PolylineOptions);
+    setMap(map: Map | null): void;
+    getMap(): Map | null;
+    setOptions(options: PolylineOptions | string, value?: unknown): void;
+    setPath(path: LatLng[]): void;
+    getPath(): unknown;
   }
 
   type MapEventListener = unknown;

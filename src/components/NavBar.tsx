@@ -1,5 +1,6 @@
 import { NavLink } from "react-router-dom";
 import { useLanguage } from "../contexts/LanguageContext";
+import { useReachMode } from "../contexts/ReachModeContext";
 import { LANGUAGES, type LanguageCode } from "../lib/languages";
 
 type LocalizedLines = Record<LanguageCode, readonly string[]>;
@@ -10,6 +11,11 @@ type NavItem = {
   lines: LocalizedLines;
   end?: boolean;
   description?: LocalizedText;
+  /** 활성: 딥 의미색 세로 그라데이션 / 비활성: 같은 hue의 아주 얕은 tint */
+  tone: {
+    active: string;
+    idle: string;
+  };
 };
 
 const NAV_ARIA: LocalizedText = {
@@ -17,6 +23,21 @@ const NAV_ARIA: LocalizedText = {
   en: "Main menu",
   ja: "メインメニュー",
   zh: "主菜单",
+};
+
+/** 임시 표기 — 버튼명 확정 전 */
+const REACH_MODE_LABEL: LocalizedText = {
+  ko: "작게 보기",
+  en: "Lower view",
+  ja: "低く表示",
+  zh: "低位显示",
+};
+
+const REACH_MODE_RESTORE: LocalizedText = {
+  ko: "원래 크기",
+  en: "Full size",
+  ja: "元のサイズ",
+  zh: "恢复大小",
 };
 
 const QR_COPY: LocalizedText = {
@@ -50,6 +71,11 @@ const NAV_ITEMS: NavItem[] = [
       ja: ["済州", "旅行者センター"],
       zh: ["济州", "旅行者中心"],
     },
+    // 현무암 차콜 — 홈/브랜드
+    tone: {
+      active: "bg-gradient-to-b from-stone-800 to-stone-900 text-white shadow-sm",
+      idle: "bg-stone-100/90 text-stone-700 hover:bg-stone-50",
+    },
   },
   {
     to: "/stores",
@@ -58,6 +84,11 @@ const NAV_ITEMS: NavItem[] = [
       en: ["Stores"],
       ja: ["店舗情報"],
       zh: ["店铺信息"],
+    },
+    // 웜 브라운 — 상점
+    tone: {
+      active: "bg-gradient-to-b from-amber-900 to-[#5c3d24] text-white shadow-sm",
+      idle: "bg-amber-50/90 text-amber-950/80 hover:bg-amber-50",
     },
   },
   {
@@ -74,6 +105,11 @@ const NAV_ITEMS: NavItem[] = [
       ja: "トイレ · 駐車場",
       zh: "洗手间 · 停车场",
     },
+    // 쿨 슬레이트 — 공공 안내
+    tone: {
+      active: "bg-gradient-to-b from-slate-600 to-slate-800 text-white shadow-sm",
+      idle: "bg-slate-100/90 text-slate-700 hover:bg-slate-50",
+    },
   },
   {
     to: "/tourism",
@@ -82,6 +118,11 @@ const NAV_ITEMS: NavItem[] = [
       en: ["Tourism"],
       ja: ["観光情報"],
       zh: ["旅游信息"],
+    },
+    // 제주 바다 딥 틸
+    tone: {
+      active: "bg-gradient-to-b from-teal-800 to-teal-950 text-white shadow-sm",
+      idle: "bg-teal-50/90 text-teal-950/80 hover:bg-teal-50",
     },
   },
   {
@@ -92,6 +133,11 @@ const NAV_ITEMS: NavItem[] = [
       ja: ["交通情報"],
       zh: ["交通信息"],
     },
+    // 네이비 — 교통
+    tone: {
+      active: "bg-gradient-to-b from-blue-950 to-[#0b1220] text-white shadow-sm",
+      idle: "bg-blue-50/80 text-blue-950/75 hover:bg-blue-50",
+    },
   },
   {
     to: "/faq",
@@ -100,6 +146,11 @@ const NAV_ITEMS: NavItem[] = [
       en: ["FAQ"],
       ja: ["FAQ"],
       zh: ["FAQ"],
+    },
+    // 세이지 — 보조
+    tone: {
+      active: "bg-gradient-to-b from-[#556b4a] to-[#3f5138] text-white shadow-sm",
+      idle: "bg-[#f2f4ef] text-[#3f5138]/90 hover:bg-[#ebefe6]",
     },
   },
   {
@@ -110,11 +161,17 @@ const NAV_ITEMS: NavItem[] = [
       ja: ["旧市街", "グルメ地図"],
       zh: ["旧城区", "美食地图"],
     },
+    // 적갈 — 맛집
+    tone: {
+      active: "bg-gradient-to-b from-orange-800 to-[#7a3410] text-white shadow-sm",
+      idle: "bg-orange-50/90 text-orange-950/80 hover:bg-orange-50",
+    },
   },
 ];
 
 export default function NavBar() {
   const { language, setLanguage } = useLanguage();
+  const { isReachMode, toggleReachMode } = useReachMode();
 
   return (
     <nav
@@ -139,10 +196,8 @@ export default function NavBar() {
           end={item.end ?? false}
           className={({ isActive }) =>
             [
-              "flex min-h-[5.2cqh] flex-col items-center justify-center rounded-[0.6cqw] px-[0.4cqw] py-[0.7cqh] text-center",
-              isActive
-                ? "bg-slate-900 text-white shadow-sm"
-                : "bg-white/80 text-slate-700 hover:bg-white",
+              "flex min-h-[5.2cqh] flex-col items-center justify-center rounded-[0.6cqw] px-[0.4cqw] py-[0.7cqh] text-center transition-colors",
+              isActive ? item.tone.active : item.tone.idle,
             ].join(" ")
           }
         >
@@ -163,7 +218,7 @@ export default function NavBar() {
       ))}
 
       <div
-        className="mt-[0.4cqh] flex flex-col gap-[0.45cqh] border-t border-slate-300 pt-[0.8cqh]"
+        className="mt-[0.4cqh] flex flex-col gap-[0.3cqh] border-t border-slate-300 pt-[0.8cqh]"
         role="group"
         aria-label={LANG_GROUP_ARIA[language]}
       >
@@ -177,7 +232,7 @@ export default function NavBar() {
             aria-pressed={language === item.code}
             onClick={() => setLanguage(item.code)}
             className={[
-              "flex min-h-[4.4cqh] w-full items-center justify-center rounded-[0.6cqw] px-[0.4cqw] py-[0.5cqh] text-center transition-colors",
+              "flex min-h-[3.4cqh] w-full items-center justify-center rounded-[0.6cqw] px-[0.4cqw] py-[0.3cqh] text-center transition-colors",
               language === item.code
                 ? "bg-slate-900 text-white shadow-sm"
                 : "bg-white/80 text-slate-700 hover:bg-white",
@@ -189,6 +244,50 @@ export default function NavBar() {
           </button>
         ))}
       </div>
+
+      <button
+        type="button"
+        aria-pressed={isReachMode}
+        onClick={toggleReachMode}
+        className={[
+          "mt-[0.6cqh] flex min-h-[4cqh] w-full flex-col items-center justify-center gap-[0.2cqh] rounded-[0.6cqw] border border-slate-300/90 px-[0.4cqw] py-[0.45cqh] text-center transition-colors",
+          isReachMode
+            ? "bg-slate-900 text-white shadow-sm"
+            : "bg-white/70 text-slate-600 hover:bg-white",
+        ].join(" ")}
+      >
+        <svg
+          viewBox="0 0 24 24"
+          aria-hidden="true"
+          className="h-[1.8cqh] w-[1.8cqh] shrink-0"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="1.8"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        >
+          {isReachMode ? (
+            <>
+              {/* 원래 크기: 하단 기준으로 화면을 위로 키움 */}
+              <path d="M7 20h10" />
+              <rect x="8" y="4" width="8" height="14" rx="1.2" />
+              <path d="M12 14V8.5M10.2 10.2 12 8.5l1.8 1.7" />
+            </>
+          ) : (
+            <>
+              {/* 작게 보기: 화면을 아래로 내려 축소 */}
+              <path d="M7 20h10" />
+              <rect x="8" y="9" width="8" height="9" rx="1.2" />
+              <path d="M12 3v5M10.2 6.3 12 8l1.8-1.7" />
+            </>
+          )}
+        </svg>
+        <span className="whitespace-nowrap text-[1.15cqh] font-semibold leading-tight">
+          {isReachMode
+            ? REACH_MODE_RESTORE[language]
+            : REACH_MODE_LABEL[language]}
+        </span>
+      </button>
     </nav>
   );
 }

@@ -35,10 +35,10 @@ export const TOURISM_BACKGROUNDS: Record<LanguageCode, string> = {
 };
 
 export const TOURISM_FOOD_MAPS: Record<LanguageCode, string> = {
-  ko: "/tourism/food-map-ko.jpg",
-  en: "/tourism/food-map-en.jpg",
-  ja: "/tourism/food-map-ja.jpg",
-  zh: "/tourism/food-map-zh.jpg",
+  ko: "/banners/downtown-food-map-ko.webp",
+  en: "/banners/downtown-food-map-en.webp",
+  ja: "/banners/downtown-food-map-ja.webp",
+  zh: "/banners/downtown-food-map-zh.webp",
 };
 
 export const TOURISM_HERO: CopySet = {

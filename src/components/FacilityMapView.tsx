@@ -14,6 +14,10 @@ import {
 } from "../data/facilities";
 import { useNaverMapZoom } from "../hooks/useNaverMapZoom";
 import { loadNaverMaps } from "../lib/naverMaps";
+import {
+  attachShoppingAreaOverlays,
+  type ShoppingAreaOverlayHandle,
+} from "../lib/shoppingAreaOverlays";
 import { KIOSK_FIXED_LOCATION } from "../services/stores";
 import MapZoomControls from "./MapZoomControls";
 
@@ -292,6 +296,7 @@ export default function FacilityMapView({
   languageRef.current = language;
   const mapContainerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<naver.maps.Map | null>(null);
+  const areaOverlaysRef = useRef<ShoppingAreaOverlayHandle | null>(null);
   const markersRef = useRef<MarkerEntry[]>([]);
   const myLocationMarkerRef = useRef<naver.maps.Marker | null>(null);
   const selectRef = useRef<(id: string) => void>(() => {});
@@ -423,6 +428,8 @@ export default function FacilityMapView({
           minZoom: 12,
         });
         mapRef.current = map;
+        areaOverlaysRef.current?.clear();
+        areaOverlaysRef.current = attachShoppingAreaOverlays(map);
 
         naver.maps.Event.addListener(map, "click", () => {
           setSelectedId(null);
@@ -502,6 +509,8 @@ export default function FacilityMapView({
 
     return () => {
       cancelled = true;
+      areaOverlaysRef.current?.clear();
+      areaOverlaysRef.current = null;
       markersRef.current.forEach(({ marker }) => {
         try {
           marker.setMap(null);
