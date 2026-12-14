@@ -204,7 +204,10 @@ type StopPopupTarget = {
   id: string;
   kindLabel: string;
   title: string;
-  subtitle: string;
+  /** 정류장·구역 설명 */
+  detail?: string;
+  /** 예정·도착 등 부가 정보 */
+  meta?: string;
   latitude: number;
   longitude: number;
   endNameKo: string;
@@ -271,10 +274,15 @@ function StopDirectionsPopup({
           <h2 className="mt-[0.5cqh] text-[2.8cqh] font-extrabold leading-snug text-slate-900">
             {target.title}
           </h2>
-          <p className="mt-[0.7cqh] text-[1.9cqh] text-slate-500">
-            {COPY.fromHere[language]} {distanceLabel}
-            {target.subtitle ? ` · ${target.subtitle}` : ""}
-          </p>
+          <div className="mt-[0.7cqh] space-y-[0.35cqh] text-[1.9cqh] leading-snug text-slate-500">
+            <p>
+              {COPY.fromHere[language]} {distanceLabel}
+            </p>
+            {target.detail ? <p>{target.detail}</p> : null}
+            {target.meta ? (
+              <p className="font-semibold text-slate-700">{target.meta}</p>
+            ) : null}
+          </div>
         </div>
 
         <div className="flex min-h-0 flex-1 flex-col gap-[1.2cqh] overflow-y-auto p-[3cqw]">
@@ -1035,7 +1043,7 @@ export default function BusStopMapView({ active = true }: { active?: boolean }) 
       id: selectedBus.id,
       kindLabel: COPY.kindBus[language],
       title: selectedBus.mapLabel[language],
-      subtitle: `${selectedBus.groupTitle[language]} · ${selectedBus.sideName[language]}`,
+      detail: `${selectedBus.groupTitle[language]} · ${selectedBus.sideName[language]}`,
       latitude: selectedBus.latitude,
       longitude: selectedBus.longitude,
       endNameKo: selectedBus.mapLabel.ko,
@@ -1045,7 +1053,7 @@ export default function BusStopMapView({ active = true }: { active?: boolean }) 
       id: selectedTaxi.id,
       kindLabel: COPY.kindTaxi[language],
       title: selectedTaxi.mapLabel[language],
-      subtitle: COPY.taxiNear[language],
+      detail: COPY.taxiNear[language],
       latitude: selectedTaxi.latitude,
       longitude: selectedTaxi.longitude,
       endNameKo: selectedTaxi.mapLabel.ko,
@@ -1055,7 +1063,7 @@ export default function BusStopMapView({ active = true }: { active?: boolean }) 
       id: selectedCruise.id,
       kindLabel: COPY.kindCruise[language],
       title: selectedCruise.mapLabel[language],
-      subtitle: selectedCruise.name[language],
+      detail: selectedCruise.name[language],
       latitude: selectedCruise.latitude,
       longitude: selectedCruise.longitude,
       endNameKo: selectedCruise.name.ko,
@@ -1076,9 +1084,8 @@ export default function BusStopMapView({ active = true }: { active?: boolean }) 
       id: `city-tour-${selectedCityTour.no}`,
       kindLabel: COPY.kindCityTour[language],
       title: `${String(selectedCityTour.no).padStart(2, "0")} ${selectedCityTour.mapLabel[language]}`,
-      subtitle: [COPY.cityTourNear[language], selectedCityTour.name[language], ...etaParts]
-        .filter(Boolean)
-        .join(" · "),
+      detail: selectedCityTour.name[language],
+      meta: etaParts.length > 0 ? etaParts.join(" · ") : undefined,
       latitude: selectedCityTour.latitude,
       longitude: selectedCityTour.longitude,
       endNameKo: selectedCityTour.name.ko,
