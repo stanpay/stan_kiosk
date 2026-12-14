@@ -32,8 +32,14 @@ import {
   getCachedTaxiEtas,
 } from "../services/kakaoTaxiEta";
 import BusStopMapView from "../components/BusStopMapView";
+import CityTourPanel from "../components/CityTourPanel";
+import { CITY_TOUR_COPY, CITY_TOUR_PIN_COLOR } from "../data/cityTour";
+import {
+  getDongmunCityTourBanner,
+  type CityTourDongmunBanner,
+} from "../services/cityTourBus";
 
-type TransportTab = "bus" | "stops" | "taxi";
+type TransportTab = "bus" | "stops" | "cityTour" | "taxi";
 
 const TAB_LABELS: Record<TransportTab, Record<LanguageCode, string>> = {
   bus: {
@@ -48,6 +54,7 @@ const TAB_LABELS: Record<TransportTab, Record<LanguageCode, string>> = {
     ja: "停留所",
     zh: "车站",
   },
+  cityTour: CITY_TOUR_COPY.tab,
   taxi: {
     ko: "택시정보",
     en: "Taxi Info",
@@ -56,12 +63,13 @@ const TAB_LABELS: Record<TransportTab, Record<LanguageCode, string>> = {
   },
 };
 
-const TABS: TransportTab[] = ["bus", "stops", "taxi"];
+const TABS: TransportTab[] = ["bus", "cityTour", "stops", "taxi"];
 
 /** 탭 활성 색 — 지도 핀과 맞춤 (버스=동문 틸) */
 const TAB_ACTIVE_STYLE: Record<TransportTab, string> = {
   bus: "bg-[#0d9488] text-white shadow-sm",
   stops: "bg-slate-900 text-white shadow-sm",
+  cityTour: "text-white shadow-sm",
   taxi: "text-white shadow-sm",
 };
 
@@ -150,12 +158,14 @@ export default function TransportPage({ active = true }: { active?: boolean }) {
   const [tab, setTab] = useState<TransportTab>("bus");
 
   return (
-    <section className="flex h-full min-h-0 w-full flex-col gap-[1cqh]">
+    <section className="flex h-full min-h-0 w-full flex-col gap-[0.35cqh]">
       <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-[0.9cqw] bg-white ring-1 ring-slate-200/80">
         {tab === "bus" ? (
           <BusPanel language={language} active={active} />
         ) : tab === "stops" ? (
           <BusStopMapView active={active} />
+        ) : tab === "cityTour" ? (
+          <CityTourPanel language={language} active={active} />
         ) : (
           <TaxiPanel language={language} active={active} />
         )}
@@ -167,24 +177,26 @@ export default function TransportPage({ active = true }: { active?: boolean }) {
         aria-label="교통정보 분류"
       >
         {TABS.map((id) => {
-          const active = id === tab;
+          const selected = id === tab;
           return (
             <button
               key={id}
               type="button"
               role="tab"
-              aria-selected={active}
+              aria-selected={selected}
               onClick={() => setTab(id)}
               className={[
-                "min-h-[4.4cqh] flex-1 rounded-[0.7cqw] px-[1cqw] text-[1.7cqh] font-semibold transition-colors",
-                active
+                "min-h-[4.4cqh] flex-1 rounded-[0.7cqw] px-[1cqw] text-[1.55cqh] font-semibold transition-colors",
+                selected
                   ? TAB_ACTIVE_STYLE[id]
                   : "bg-white text-slate-700 ring-1 ring-slate-200 hover:bg-slate-50",
               ].join(" ")}
               style={
-                active && id === "taxi"
+                selected && id === "taxi"
                   ? { backgroundColor: TAXI_PIN_COLOR }
-                  : undefined
+                  : selected && id === "cityTour"
+                    ? { backgroundColor: CITY_TOUR_PIN_COLOR }
+                    : undefined
               }
             >
               {TAB_LABELS[id][language]}
@@ -209,6 +221,8 @@ function BusPanel({
   );
   const [loading, setLoading] = useState(() => !cached);
   const [error, setError] = useState(false);
+  const [cityTourBanner, setCityTourBanner] =
+    useState<CityTourDongmunBanner>(() => getDongmunCityTourBanner());
 
   useEffect(() => {
     let cancelled = false;
@@ -241,6 +255,14 @@ function BusPanel({
       cancelled = true;
       window.clearInterval(id);
     };
+  }, [active]);
+
+  useEffect(() => {
+    const tick = () => setCityTourBanner(getDongmunCityTourBanner());
+    tick();
+    if (!active) return;
+    const id = window.setInterval(tick, BUS_REFRESH_MS);
+    return () => window.clearInterval(id);
   }, [active]);
 
   const errorLabel =
@@ -279,16 +301,68 @@ function BusPanel({
 
       <div className="flex min-h-0 flex-1 flex-col gap-[0.7cqh] overflow-hidden">
         {BUS_STOP_GROUPS.map((group) => (
-          <BusStopGroupTable
+          <div
             key={group.id}
-            group={group}
-            language={language}
-            loading={loading}
-            arrivals={arrivals}
-            flexClass={
+            className={`flex min-h-0 flex-col overflow-hidden ${
               group.id === "dongmun" ? "flex-[3]" : "flex-[1.4]"
-            }
-          />
+            }`}
+          >
+            <BusStopGroupTable
+              group={group}
+              language={language}
+              loading={loading}
+              arrivals={arrivals}
+              flexClass="min-h-0 flex-1"
+            />
+            {group.id === "dongmun" ? (
+              <div
+                className="mt-[0.45cqh] flex shrink-0 flex-wrap items-center justify-center gap-x-[1.2cqw] gap-y-[0.25cqh] rounded-[0.55cqw] px-[1cqw] py-[0.55cqh] text-[1.25cqh] text-white"
+                style={{ backgroundColor: CITY_TOUR_PIN_COLOR }}
+              >
+                <span className="font-bold whitespace-nowrap">
+                  {CITY_TOUR_COPY.tab[language]}
+                </span>
+                {cityTourBanner.ended ? (
+                  <span className="font-extrabold">
+                    {cityTourBanner.mondayClosed
+                      ? CITY_TOUR_COPY.mondayClosed[language]
+                      : CITY_TOUR_COPY.liveEnded[language]}
+                  </span>
+                ) : (
+                  <>
+                    {cityTourBanner.scheduled ? (
+                      <span className="whitespace-nowrap">
+                        <span className="font-semibold opacity-90">
+                          {CITY_TOUR_COPY.bannerSched[language]}
+                        </span>{" "}
+                        <span className="font-extrabold tabular-nums">
+                          {cityTourBanner.scheduled}
+                        </span>
+                      </span>
+                    ) : null}
+                    {cityTourBanner.minutes != null ? (
+                      <span className="whitespace-nowrap">
+                        {cityTourBanner.minutes <= 1 ? (
+                          <span className="font-extrabold">
+                            {formatBusEta(cityTourBanner.minutes, language)}
+                          </span>
+                        ) : (
+                          <>
+                            <span className="font-semibold opacity-90">
+                              {CITY_TOUR_COPY.bannerRemain[language]}
+                            </span>{" "}
+                            <span className="font-extrabold tabular-nums">
+                              {formatBusEta(cityTourBanner.minutes, language)}
+                            </span>
+                          </>
+                        )}
+                      </span>
+                    ) : null}
+                  </>
+                )}
+              </div>
+            ) : null}
+          </div>
         ))}
       </div>
     </div>
