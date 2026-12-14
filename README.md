@@ -18,7 +18,7 @@ npm install
 npm run dev
 ```
 
-개발 서버는 http://localhost:5173 에서 실행됩니다.
+개발 서버는 http://localhost:5273 에서 실행됩니다.
 
 ### 스크립트
 

@@ -1,8 +1,15 @@
+import type { ShoppingAreaId } from "../data/shoppingAreaPolygons";
+
 export type StoreAreaFilterChipId =
   | "all"
   | "areaChilsungro"
   | "areaJungangro"
   | "areaUndergroundMall";
+
+export type StoreAreaFilterChipIdConcrete = Exclude<
+  StoreAreaFilterChipId,
+  "all"
+>;
 
 export const STORE_AREA_FILTER_CHIP_ORDER: StoreAreaFilterChipId[] = [
   "all",
@@ -10,6 +17,16 @@ export const STORE_AREA_FILTER_CHIP_ORDER: StoreAreaFilterChipId[] = [
   "areaJungangro",
   "areaUndergroundMall",
 ];
+
+/** 필터 칩 → 지도 구역 폴리곤 id */
+export const AREA_CHIP_TO_SHOPPING_AREA: Record<
+  StoreAreaFilterChipIdConcrete,
+  ShoppingAreaId
+> = {
+  areaChilsungro: "chilsungro",
+  areaJungangro: "jungangro",
+  areaUndergroundMall: "underground",
+};
 
 export type CategoryFilterChipId =
   | "all"

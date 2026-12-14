@@ -17,7 +17,7 @@ export default defineConfig({
   },
   server: {
     host: true,
-    port: 5173,
+    port: 5273,
     proxy: {
       // data.go.kr CORS 우회 (개발 서버)
       "/api/data-go-kr": {

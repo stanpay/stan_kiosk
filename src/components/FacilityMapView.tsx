@@ -14,10 +14,12 @@ import {
 } from "../data/facilities";
 import { useNaverMapZoom } from "../hooks/useNaverMapZoom";
 import { loadNaverMaps } from "../lib/naverMaps";
+import { SHOPPING_AREA_COLORS } from "../data/shoppingAreaPolygons";
 import {
   attachShoppingAreaOverlays,
   type ShoppingAreaOverlayHandle,
 } from "../lib/shoppingAreaOverlays";
+import { STORE_AREA_LABELS } from "../lib/storeLabels";
 import { KIOSK_FIXED_LOCATION } from "../services/stores";
 import MapZoomControls from "./MapZoomControls";
 
@@ -84,6 +86,12 @@ const FACILITY_COPY = {
     en: "Generating QR…",
     ja: "QR生成中…",
     zh: "正在生成二维码…",
+  },
+  legendTitle: {
+    ko: "상점가",
+    en: "Shopping areas",
+    ja: "商店街",
+    zh: "商店街",
   },
 } as const satisfies Record<string, LocalizedText>;
 
@@ -416,6 +424,21 @@ export default function FacilityMapView({
         if (cancelled || !mapContainerRef.current || !window.naver?.maps) return;
 
         const naver = window.naver;
+        // StrictMode 재마운트 시 이전 Map DOM이 남지 않도록 비움
+        markersRef.current.forEach(({ marker }) => {
+          try {
+            marker.setMap(null);
+          } catch {
+            /* ignore */
+          }
+        });
+        markersRef.current = [];
+        areaOverlaysRef.current?.clear();
+        areaOverlaysRef.current = null;
+        myLocationMarkerRef.current = null;
+        mapRef.current = null;
+        mapContainerRef.current.replaceChildren();
+
         const center = new naver.maps.LatLng(
           KIOSK_FIXED_LOCATION.latitude,
           KIOSK_FIXED_LOCATION.longitude,
@@ -522,6 +545,7 @@ export default function FacilityMapView({
       myLocationMarkerRef.current = null;
       mapRef.current = null;
       centerRef.current = null;
+      mapContainerRef.current?.replaceChildren();
     };
   }, []);
 
@@ -544,12 +568,33 @@ export default function FacilityMapView({
       <div className="relative min-h-0 w-full flex-1">
         <div ref={mapContainerRef} className="h-full w-full" />
         {status === "ready" ? (
-          <MapZoomControls
-            onZoomIn={zoomIn}
-            onZoomOut={zoomOut}
-            canZoomIn={canZoomIn}
-            canZoomOut={canZoomOut}
-          />
+          <>
+            <div className="pointer-events-none absolute left-[0.7cqw] top-[0.7cqh] z-20 max-w-[42%] rounded-[0.6cqw] bg-white/95 px-[0.7cqw] py-[0.55cqh] shadow-md ring-1 ring-slate-200/80">
+              <div className="mb-[0.3cqh] text-[1.05cqh] font-bold text-slate-700">
+                {FACILITY_COPY.legendTitle[language]}
+              </div>
+              <div className="flex flex-col gap-[0.28cqh] text-[1cqh] font-semibold text-slate-800">
+                <LegendSwatchRow
+                  color={SHOPPING_AREA_COLORS.chilsungro}
+                  label={STORE_AREA_LABELS.areaChilsungro[language]}
+                />
+                <LegendSwatchRow
+                  color={SHOPPING_AREA_COLORS.jungangro}
+                  label={STORE_AREA_LABELS.areaJungangro[language]}
+                />
+                <LegendSwatchRow
+                  color={SHOPPING_AREA_COLORS.underground}
+                  label={STORE_AREA_LABELS.areaUndergroundMall[language]}
+                />
+              </div>
+            </div>
+            <MapZoomControls
+              onZoomIn={zoomIn}
+              onZoomOut={zoomOut}
+              canZoomIn={canZoomIn}
+              canZoomOut={canZoomOut}
+            />
+          </>
         ) : null}
       </div>
 
@@ -607,5 +652,17 @@ export default function FacilityMapView({
         </div>
       </div>
     </section>
+  );
+}
+
+function LegendSwatchRow({ color, label }: { color: string; label: string }) {
+  return (
+    <div className="flex items-center gap-[0.4cqw]">
+      <span
+        className="inline-block h-[1.15cqh] w-[1.7cqw] rounded-[0.25cqw] ring-1 ring-black/10"
+        style={{ backgroundColor: color }}
+      />
+      <span className="truncate">{label}</span>
+    </div>
   );
 }

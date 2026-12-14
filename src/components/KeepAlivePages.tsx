@@ -40,7 +40,8 @@ export default function KeepAlivePages() {
             key={path}
             className={[
               "absolute inset-0 flex min-h-0 min-w-0",
-              active ? "z-10" : "pointer-events-none invisible z-0",
+              // invisible만으로는 네이버 지도 타일이 비활성 페이지에서 비칠 수 있음
+              active ? "z-10" : "pointer-events-none hidden z-0",
             ].join(" ")}
             aria-hidden={!active}
           >

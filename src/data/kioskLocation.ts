@@ -5,6 +5,6 @@
 export const KIOSK_FIXED_LOCATION = {
   latitude: 33.51317,
   longitude: 126.52738,
-  /** 네이버 지도 축척 약 50m */
-  zoom: 17,
+  /** 네이버 지도 축척 약 300m (정류장 탭 기본) */
+  zoom: 15,
 } as const;

@@ -17,6 +17,29 @@ export const SHOPPING_AREA_COLORS = {
   underground: '#6A9C6D',
 } as const satisfies Record<ShoppingAreaId, string>;
 
+/** 선택된 상점가 폴리곤들을 모두 담는 위경도 박스 (없으면 null) */
+export function buildShoppingAreasBounds(
+  areaIds: readonly ShoppingAreaId[],
+): { sw: LatLngTuple; ne: LatLngTuple } | null {
+  if (areaIds.length === 0) return null;
+  const idSet = new Set(areaIds);
+  let minLat = Infinity;
+  let maxLat = -Infinity;
+  let minLng = Infinity;
+  let maxLng = -Infinity;
+  for (const area of SHOPPING_AREA_POLYGONS) {
+    if (!idSet.has(area.id)) continue;
+    for (const [lat, lng] of area.path) {
+      if (lat < minLat) minLat = lat;
+      if (lat > maxLat) maxLat = lat;
+      if (lng < minLng) minLng = lng;
+      if (lng > maxLng) maxLng = lng;
+    }
+  }
+  if (!Number.isFinite(minLat)) return null;
+  return { sw: [minLat, minLng], ne: [maxLat, maxLng] };
+}
+
 export const SHOPPING_AREA_POLYGONS: readonly ShoppingAreaPolygon[] = [
   {
     id: 'chilsungro',
