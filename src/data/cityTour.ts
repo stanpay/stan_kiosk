@@ -987,7 +987,7 @@ export const CITY_TOUR_DOWNTOWN_STOPS = CITY_TOUR_STOPS.filter(
 );
 
 /**
- * TODO: 시티투어 가상 시계 미리보기 — 확인 후 null
+ * 시티투어 가상 시계 미리보기 (null = 실제 시각).
  * month 0=1월(동절기), weekday 0=일 … 2=화
  */
 export const FORCE_CITY_TOUR_CLOCK_PREVIEW: {
@@ -995,12 +995,7 @@ export const FORCE_CITY_TOUR_CLOCK_PREVIEW: {
   weekday: number;
   hours: number;
   minutes: number;
-} | null = {
-  month: 11, // 12월 — 비동절기
-  weekday: 2, // 화요일
-  hours: 14,
-  minutes: 0,
-};
+} | null = null;
 
 /** 미리보기 시계 반영한 “지금” */
 export function getCityTourNow(): Date {
