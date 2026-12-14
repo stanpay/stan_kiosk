@@ -1,16 +1,25 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
+import QRCode from "qrcode";
+import { useCloseOnIdle } from "../contexts/IdleContext";
 import { useLanguage } from "../contexts/LanguageContext";
 import {
   CITY_TOUR_DOWNTOWN_STOPS,
   CITY_TOUR_PIN_COLOR,
   type CityTourStop,
 } from "../data/cityTour";
+import { distanceMeters, formatDistance } from "../data/facilities";
 import { SHOPPING_AREA_COLORS } from "../data/shoppingAreaPolygons";
 import {
   BUS_MAP_STOPS,
   formatBusEta,
   type BusMapStop,
 } from "../data/transportBus";
+import {
+  CRUISE_MAP_STOPS,
+  CRUISE_PIN_COLOR,
+  type CruiseMapStop,
+} from "../data/transportCruise";
 import {
   TAXI_MAP_STOPS,
   TAXI_PIN_COLOR,
@@ -99,6 +108,72 @@ const COPY = {
     ja: "シティツアー",
     zh: "城市观光",
   },
+  legendCruise: {
+    ko: "크루즈 순환버스",
+    en: "Cruise shuttle",
+    ja: "クルーズ循環バス",
+    zh: "邮轮循环巴士",
+  },
+  cruiseNear: {
+    ko: "원도심 맛집지도 · 주·정차 구역",
+    en: "Downtown food map · Shuttle zone",
+    ja: "旧市街グルメマップ · 停留・駐車区域",
+    zh: "原都心美食地图 · 停靠区域",
+  },
+  kindBus: {
+    ko: "버스정류장",
+    en: "Bus stop",
+    ja: "バス停留所",
+    zh: "公交车站",
+  },
+  kindTaxi: {
+    ko: "택시정류장",
+    en: "Taxi stop",
+    ja: "タクシー停留所",
+    zh: "出租车站",
+  },
+  kindCruise: {
+    ko: "크루즈 순환버스",
+    en: "Cruise shuttle",
+    ja: "クルーズ循環バス",
+    zh: "邮轮循环巴士",
+  },
+  kindCityTour: {
+    ko: "시티투어 정류장",
+    en: "City Tour stop",
+    ja: "シティツアー停留所",
+    zh: "城市观光车站",
+  },
+  fromHere: {
+    ko: "현재 위치에서",
+    en: "From here",
+    ja: "現在地から",
+    zh: "距当前位置",
+  },
+  close: {
+    ko: "닫기",
+    en: "Close",
+    ja: "閉じる",
+    zh: "关闭",
+  },
+  qrHint: {
+    ko: "QR을 스캔해 네이버 지도 길안내",
+    en: "Scan QR for Naver Map directions",
+    ja: "QRをスキャンしてNaver地図で案内",
+    zh: "扫描二维码打开Naver地图导航",
+  },
+  qrAlt: {
+    ko: "네이버 지도 길안내 QR 코드",
+    en: "Naver Map directions QR code",
+    ja: "Naver地図案内QRコード",
+    zh: "Naver地图导航二维码",
+  },
+  qrPending: {
+    ko: "QR 생성 중…",
+    en: "Generating QR…",
+    ja: "QR生成中…",
+    zh: "正在生成二维码…",
+  },
   loading: {
     ko: "지도를 불러오는 중…",
     en: "Loading map…",
@@ -112,6 +187,131 @@ const COPY = {
     zh: "无法显示地图。",
   },
 } as const satisfies Record<string, Record<LanguageCode, string>>;
+
+/** 네이버 지도 도보 길안내 URL (키오스크 → 정류장) */
+function getStopDirectionsUrl(
+  latitude: number,
+  longitude: number,
+  endNameKo: string,
+): string {
+  const startName = encodeURIComponent("현재 위치");
+  const endName = encodeURIComponent(endNameKo);
+  const { latitude: slat, longitude: slng } = KIOSK_FIXED_LOCATION;
+  return `https://map.naver.com/v5/directions/${slng},${slat},${startName},${slng},${slat}/${longitude},${latitude},${endName},${longitude},${latitude}/-/walk`;
+}
+
+type StopPopupTarget = {
+  id: string;
+  kindLabel: string;
+  title: string;
+  subtitle: string;
+  latitude: number;
+  longitude: number;
+  endNameKo: string;
+};
+
+function StopDirectionsPopup({
+  target,
+  language,
+  onClose,
+}: {
+  target: StopPopupTarget;
+  language: LanguageCode;
+  onClose: () => void;
+}) {
+  const [qrDataUrl, setQrDataUrl] = useState<string | null>(null);
+  const directionsUrl = getStopDirectionsUrl(
+    target.latitude,
+    target.longitude,
+    target.endNameKo,
+  );
+  const distanceLabel = formatDistance(
+    distanceMeters(
+      KIOSK_FIXED_LOCATION.latitude,
+      KIOSK_FIXED_LOCATION.longitude,
+      target.latitude,
+      target.longitude,
+    ),
+  );
+
+  useEffect(() => {
+    let cancelled = false;
+    setQrDataUrl(null);
+    void QRCode.toDataURL(directionsUrl, {
+      width: 480,
+      margin: 1,
+      errorCorrectionLevel: "M",
+    }).then((url) => {
+      if (!cancelled) setQrDataUrl(url);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [directionsUrl]);
+
+  const host = document.querySelector(".kiosk-frame") ?? document.body;
+
+  return createPortal(
+    <div
+      className="absolute inset-0 z-[9999] flex items-center justify-center bg-black/45 p-[3cqw]"
+      onClick={onClose}
+      role="presentation"
+    >
+      <article
+        role="dialog"
+        aria-modal="true"
+        aria-label={target.title}
+        className="flex w-[68cqw] max-h-[78cqh] flex-col overflow-hidden rounded-[1.6cqw] border border-slate-200 bg-white shadow-2xl"
+        onClick={(event) => event.stopPropagation()}
+      >
+        <div className="relative border-b border-slate-100 px-[3cqw] py-[2cqh]">
+          <p className="text-[1.6cqh] font-semibold text-slate-500">
+            {target.kindLabel}
+          </p>
+          <h2 className="mt-[0.5cqh] text-[2.8cqh] font-extrabold leading-snug text-slate-900">
+            {target.title}
+          </h2>
+          <p className="mt-[0.7cqh] text-[1.9cqh] text-slate-500">
+            {COPY.fromHere[language]} {distanceLabel}
+            {target.subtitle ? ` · ${target.subtitle}` : ""}
+          </p>
+        </div>
+
+        <div className="flex min-h-0 flex-1 flex-col gap-[1.2cqh] overflow-y-auto p-[3cqw]">
+          <div className="flex flex-col items-center gap-[1cqh] rounded-[1.2cqw] bg-slate-50 px-[2.4cqw] py-[2cqh]">
+            <div className="flex h-[28cqw] w-[28cqw] items-center justify-center overflow-hidden rounded-[1cqw] bg-white p-[1cqw] shadow-sm">
+              {qrDataUrl ? (
+                <img
+                  src={qrDataUrl}
+                  alt={COPY.qrAlt[language]}
+                  className="h-full w-full object-contain"
+                />
+              ) : (
+                <span className="text-[1.6cqh] text-slate-400">
+                  {COPY.qrPending[language]}
+                </span>
+              )}
+            </div>
+            <p className="text-center text-[1.8cqh] font-semibold text-slate-700">
+              {COPY.qrHint[language]}
+            </p>
+          </div>
+
+          <div className="flex justify-end">
+            <button
+              type="button"
+              onClick={onClose}
+              className="rounded-[0.8cqw] bg-slate-800 px-[3.2cqw] py-[1.1cqh] text-[1.9cqh] font-bold text-white"
+            >
+              {COPY.close[language]}
+            </button>
+          </div>
+        </div>
+      </article>
+    </div>,
+    host,
+  );
+}
 
 function buildHerePin(label: string) {
   const root = document.createElement("div");
@@ -245,6 +445,60 @@ function buildStopPin(stop: BusMapStop, label: string, selected: boolean) {
   return root;
 }
 
+/** 크루즈 순환버스 — 가로 핀 + ①·② 번호 */
+function buildCruisePin(stop: CruiseMapStop, label: string, selected: boolean) {
+  const color = stop.pinColor;
+  const selectedColor = "#0f172a";
+  const activeColor = selected ? selectedColor : color;
+  const toLeft = stop.labelSide === "left";
+
+  const root = document.createElement("div");
+  root.style.cssText = "position:absolute;width:0;height:0;user-select:none;";
+
+  const wrapper = document.createElement("div");
+  wrapper.dataset.pinFlip = toLeft ? "left" : "right";
+  wrapper.style.cssText = toLeft
+    ? "position:absolute;top:0;right:0;transform:translateY(-50%);display:flex;flex-direction:row;align-items:center;cursor:pointer;"
+    : "position:absolute;top:0;left:0;transform:translateY(-50%);display:flex;flex-direction:row;align-items:center;cursor:pointer;";
+
+  const balloon = document.createElement("div");
+  balloon.dataset.pinBalloon = "1";
+  balloon.dataset.pinColor = color;
+  balloon.style.cssText = selected
+    ? `display:flex;align-items:center;gap:4px;background:${selectedColor};border-radius:8px;padding:5px 9px;box-shadow:0 2px 8px rgba(15,23,42,.4);white-space:nowrap;transform:scale(1.08);`
+    : `display:flex;align-items:center;gap:4px;background:${color};border-radius:8px;padding:5px 9px;box-shadow:0 2px 6px rgba(0,0,0,.3);white-space:nowrap;`;
+
+  const mark = document.createElement("span");
+  mark.style.cssText =
+    "display:inline-flex;min-width:14px;height:14px;align-items:center;justify-content:center;border-radius:9999px;background:rgba(255,255,255,.25);font-size:9px;font-weight:800;color:#fff;padding:0 3px;";
+  mark.textContent = String(stop.no);
+
+  const text = document.createElement("span");
+  text.dataset.pinLabel = "1";
+  text.style.cssText =
+    "font-size:12px;font-weight:700;color:#fff;line-height:1.2;";
+  text.textContent = label;
+
+  balloon.appendChild(mark);
+  balloon.appendChild(text);
+
+  const tail = document.createElement("div");
+  tail.dataset.pinTail = "1";
+  tail.style.cssText = toLeft
+    ? `width:0;height:0;border-top:6px solid transparent;border-bottom:6px solid transparent;border-left:8px solid ${activeColor};`
+    : `width:0;height:0;border-top:6px solid transparent;border-bottom:6px solid transparent;border-right:8px solid ${activeColor};`;
+
+  if (toLeft) {
+    wrapper.appendChild(balloon);
+    wrapper.appendChild(tail);
+  } else {
+    wrapper.appendChild(tail);
+    wrapper.appendChild(balloon);
+  }
+  root.appendChild(wrapper);
+  return root;
+}
+
 function cityTourEtaLine(
   eta: CityTourStopEta | undefined,
   language: LanguageCode,
@@ -349,6 +603,12 @@ type MapMarkerEntry =
       id: string;
       marker: naver.maps.Marker;
       stop: CityTourStop;
+    }
+  | {
+      kind: "cruise";
+      id: string;
+      marker: naver.maps.Marker;
+      stop: CruiseMapStop;
     };
 
 function styleStopMarkers(
@@ -358,7 +618,15 @@ function styleStopMarkers(
   for (const entry of entries) {
     const selected = entry.id === selectedId;
     entry.marker.setZIndex(
-      selected ? 50 : entry.kind === "taxi" ? 20 : entry.kind === "cityTour" ? 25 : 10,
+      selected
+        ? 50
+        : entry.kind === "taxi"
+          ? 20
+          : entry.kind === "cityTour"
+            ? 25
+            : entry.kind === "cruise"
+              ? 22
+              : 10,
     );
     const content = entry.marker.getIcon()?.content;
     if (!(content instanceof HTMLElement)) continue;
@@ -370,7 +638,9 @@ function styleStopMarkers(
       ? "#0f172a"
       : entry.kind === "cityTour"
         ? CITY_TOUR_PIN_COLOR
-        : entry.stop.pinColor;
+        : entry.kind === "cruise"
+          ? CRUISE_PIN_COLOR
+          : entry.stop.pinColor;
     const flip =
       (content.querySelector("[data-pin-flip]") as HTMLElement | null)?.dataset
         .pinFlip ?? "up";
@@ -421,6 +691,12 @@ export default function BusStopMapView({ active = true }: { active?: boolean }) 
     mapRef,
     status === "ready",
   );
+
+  const closePopup = useCallback(() => {
+    setSelectedId(null);
+    styleStopMarkers(markersRef.current, null);
+  }, []);
+  const isIdle = useCloseOnIdle(closePopup);
 
   useEffect(() => {
     styleStopMarkers(markersRef.current, selectedId);
@@ -557,6 +833,32 @@ export default function BusStopMapView({ active = true }: { active?: boolean }) 
           return { kind: "taxi", id: stop.id, marker, stop };
         });
 
+        const cruiseEntries: MapMarkerEntry[] = CRUISE_MAP_STOPS.map((stop) => {
+          const content = buildCruisePin(
+            stop,
+            stop.mapLabel[languageRef.current],
+            false,
+          );
+          content.addEventListener("click", (ev) => {
+            ev.stopPropagation();
+            setSelectedId(stop.id);
+          });
+          const marker = new naver.maps.Marker({
+            position: new naver.maps.LatLng(stop.latitude, stop.longitude),
+            map,
+            zIndex: 22,
+            clickable: true,
+            icon: {
+              content,
+              anchor: new naver.maps.Point(0, 0),
+            },
+          });
+          naver.maps.Event.addListener(marker, "click", () =>
+            setSelectedId(stop.id),
+          );
+          return { kind: "cruise", id: stop.id, marker, stop };
+        });
+
         let initialEtas: CityTourStopEta[] = [];
         try {
           initialEtas = await fetchCityTourDowntownEtas();
@@ -606,6 +908,7 @@ export default function BusStopMapView({ active = true }: { active?: boolean }) 
         markersRef.current = [
           ...busEntries,
           ...taxiEntries,
+          ...cruiseEntries,
           ...cityTourEntries,
         ];
 
@@ -716,6 +1019,8 @@ export default function BusStopMapView({ active = true }: { active?: boolean }) 
     BUS_MAP_STOPS.find((s) => s.id === selectedId) ?? null;
   const selectedTaxi =
     TAXI_MAP_STOPS.find((s) => s.id === selectedId) ?? null;
+  const selectedCruise =
+    CRUISE_MAP_STOPS.find((s) => s.id === selectedId) ?? null;
   const selectedCityTour =
     CITY_TOUR_DOWNTOWN_STOPS.find(
       (s) => `city-tour-${s.no}` === selectedId,
@@ -723,6 +1028,62 @@ export default function BusStopMapView({ active = true }: { active?: boolean }) 
   const selectedCityTourEta = selectedCityTour
     ? cityTourEtas.find((e) => e.stopNo === selectedCityTour.no)
     : undefined;
+
+  let selectedPopup: StopPopupTarget | null = null;
+  if (selectedBus) {
+    selectedPopup = {
+      id: selectedBus.id,
+      kindLabel: COPY.kindBus[language],
+      title: selectedBus.mapLabel[language],
+      subtitle: `${selectedBus.groupTitle[language]} · ${selectedBus.sideName[language]}`,
+      latitude: selectedBus.latitude,
+      longitude: selectedBus.longitude,
+      endNameKo: selectedBus.mapLabel.ko,
+    };
+  } else if (selectedTaxi) {
+    selectedPopup = {
+      id: selectedTaxi.id,
+      kindLabel: COPY.kindTaxi[language],
+      title: selectedTaxi.mapLabel[language],
+      subtitle: COPY.taxiNear[language],
+      latitude: selectedTaxi.latitude,
+      longitude: selectedTaxi.longitude,
+      endNameKo: selectedTaxi.mapLabel.ko,
+    };
+  } else if (selectedCruise) {
+    selectedPopup = {
+      id: selectedCruise.id,
+      kindLabel: COPY.kindCruise[language],
+      title: selectedCruise.mapLabel[language],
+      subtitle: selectedCruise.name[language],
+      latitude: selectedCruise.latitude,
+      longitude: selectedCruise.longitude,
+      endNameKo: selectedCruise.name.ko,
+    };
+  } else if (selectedCityTour) {
+    const etaParts: string[] = [];
+    if (selectedCityTourEta?.scheduled) {
+      etaParts.push(
+        `${COPY.scheduled[language]} ${selectedCityTourEta.scheduled}`,
+      );
+    }
+    if (selectedCityTourEta?.liveMinutes != null) {
+      etaParts.push(
+        `${COPY.liveEta[language]} ${formatBusEta(selectedCityTourEta.liveMinutes, language)}`,
+      );
+    }
+    selectedPopup = {
+      id: `city-tour-${selectedCityTour.no}`,
+      kindLabel: COPY.kindCityTour[language],
+      title: `${String(selectedCityTour.no).padStart(2, "0")} ${selectedCityTour.mapLabel[language]}`,
+      subtitle: [COPY.cityTourNear[language], selectedCityTour.name[language], ...etaParts]
+        .filter(Boolean)
+        .join(" · "),
+      latitude: selectedCityTour.latitude,
+      longitude: selectedCityTour.longitude,
+      endNameKo: selectedCityTour.name.ko,
+    };
+  }
 
   return (
     <div className="relative h-full min-h-0 w-full flex-1 overflow-hidden">
@@ -740,58 +1101,12 @@ export default function BusStopMapView({ active = true }: { active?: boolean }) 
         </div>
       ) : null}
 
-      {selectedBus ? (
-        <div className="absolute inset-x-0 bottom-0 z-20 p-[0.8cqw]">
-          <div className="rounded-[0.7cqw] bg-white/95 px-[1cqw] py-[0.7cqh] shadow-md ring-1 ring-slate-200/80">
-            <div className="text-[1.35cqh] font-bold text-slate-900">
-              {selectedBus.mapLabel[language]}
-            </div>
-            <div className="mt-[0.15cqh] text-[1.1cqh] text-slate-600">
-              {selectedBus.groupTitle[language]} ·{" "}
-              {selectedBus.sideName[language]}
-            </div>
-          </div>
-        </div>
-      ) : null}
-
-      {selectedTaxi ? (
-        <div className="absolute inset-x-0 bottom-0 z-20 p-[0.8cqw]">
-          <div className="rounded-[0.7cqw] bg-white/95 px-[1cqw] py-[0.7cqh] shadow-md ring-1 ring-slate-200/80">
-            <div className="text-[1.35cqh] font-bold text-slate-900">
-              {selectedTaxi.mapLabel[language]}
-            </div>
-            <div className="mt-[0.15cqh] text-[1.1cqh] text-slate-600">
-              {COPY.taxiNear[language]}
-            </div>
-          </div>
-        </div>
-      ) : null}
-
-      {selectedCityTour ? (
-        <div className="absolute inset-x-0 bottom-0 z-20 p-[0.8cqw]">
-          <div className="rounded-[0.7cqw] bg-white/95 px-[1cqw] py-[0.7cqh] shadow-md ring-1 ring-slate-200/80">
-            <div className="text-[1.35cqh] font-bold text-slate-900">
-              {String(selectedCityTour.no).padStart(2, "0")}{" "}
-              {selectedCityTour.mapLabel[language]}
-            </div>
-            <div className="mt-[0.15cqh] text-[1.1cqh] text-slate-600">
-              {COPY.cityTourNear[language]} · {selectedCityTour.name[language]}
-            </div>
-            <div className="mt-[0.35cqh] flex flex-wrap gap-x-[1cqw] gap-y-[0.2cqh] text-[1.15cqh] font-semibold text-slate-800">
-              {selectedCityTourEta?.scheduled ? (
-                <span>
-                  {COPY.scheduled[language]} {selectedCityTourEta.scheduled}
-                </span>
-              ) : null}
-              {selectedCityTourEta?.liveMinutes != null ? (
-                <span style={{ color: CITY_TOUR_PIN_COLOR }}>
-                  {COPY.liveEta[language]}{" "}
-                  {formatBusEta(selectedCityTourEta.liveMinutes, language)}
-                </span>
-              ) : null}
-            </div>
-          </div>
-        </div>
+      {selectedPopup && !isIdle ? (
+        <StopDirectionsPopup
+          target={selectedPopup}
+          language={language}
+          onClose={closePopup}
+        />
       ) : null}
 
       {status === "ready" ? (
@@ -820,6 +1135,11 @@ export default function BusStopMapView({ active = true }: { active?: boolean }) 
                 mark="C"
                 color={CITY_TOUR_PIN_COLOR}
                 label={COPY.legendCityTour[language]}
+              />
+              <LegendPinRow
+                mark=""
+                color={CRUISE_PIN_COLOR}
+                label={COPY.legendCruise[language]}
               />
               <LegendDotRow
                 color="#22c55e"
