@@ -23,6 +23,7 @@ body,
   margin: 0;
   overflow: hidden;
   background: #171717;
+  touch-action: manipulation;
 }
 
 .kiosk-frame {
