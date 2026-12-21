@@ -1,19 +1,5 @@
-import { useLanguage } from "../contexts/LanguageContext";
-import type { LanguageCode } from "../lib/languages";
-
-const MAP_SRC: Record<LanguageCode, string> = {
-  ko: "/banners/downtown-food-map-ko.webp",
-  en: "/banners/downtown-food-map-en.webp",
-  ja: "/banners/downtown-food-map-ja.webp",
-  zh: "/banners/downtown-food-map-zh.webp",
-};
-
-const MAP_ALT: Record<LanguageCode, string> = {
-  ko: "원도심 맛집지도",
-  en: "Old Downtown Food Map",
-  ja: "旧市街グルメマップ",
-  zh: "原都心美食地图",
-};
+/** 대기화면 영상 — 한글 버전만 사용 */
+const IDLE_VIDEO_SRC = "/videos/jeju-traveler-center-ko.mp4";
 
 type IdleScreenProps = {
   onDismiss: () => void;
@@ -72,8 +58,6 @@ function TouchIcon({ className }: { className?: string }) {
 }
 
 export default function IdleScreen({ onDismiss }: IdleScreenProps) {
-  const { language } = useLanguage();
-
   return (
     <button
       type="button"
@@ -82,11 +66,16 @@ export default function IdleScreen({ onDismiss }: IdleScreenProps) {
       aria-label="아무곳이나 터치해주세요"
     >
       <div className="flex min-h-0 w-full flex-1 items-center justify-center px-[3cqw] pb-[16cqh] pt-[2cqh]">
-        <img
-          src={MAP_SRC[language]}
-          alt={MAP_ALT[language]}
-          className="max-h-full max-w-full object-contain"
-          draggable={false}
+        <video
+          src={IDLE_VIDEO_SRC}
+          className="pointer-events-none max-h-full w-full object-contain"
+          autoPlay
+          loop
+          muted
+          playsInline
+          preload="auto"
+          disablePictureInPicture
+          aria-label="제주여행자센터 안내 영상"
         />
       </div>
 
