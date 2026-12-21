@@ -453,7 +453,7 @@ function buildStopPin(stop: BusMapStop, label: string, selected: boolean) {
   return root;
 }
 
-/** 크루즈 순환버스 — 가로 핀 + ①·② 번호 */
+/** 크루즈 순환버스 — 가로 핀 + ①·②·③ 번호 */
 function buildCruisePin(stop: CruiseMapStop, label: string, selected: boolean) {
   const color = stop.pinColor;
   const selectedColor = "#0f172a";
@@ -1064,6 +1064,7 @@ export default function BusStopMapView({ active = true }: { active?: boolean }) 
       kindLabel: COPY.kindCruise[language],
       title: selectedCruise.mapLabel[language],
       detail: selectedCruise.name[language],
+      meta: selectedCruise.note?.[language],
       latitude: selectedCruise.latitude,
       longitude: selectedCruise.longitude,
       endNameKo: selectedCruise.name.ko,
