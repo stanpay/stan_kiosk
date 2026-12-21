@@ -43,8 +43,8 @@ import MapZoomControls from "./MapZoomControls";
 const BUS_DONGMUN_COLOR = "#0d9488";
 const BUS_TAMNA_COLOR = "#ea580c";
 
-/** 정류장 지도 기본 배율 — 네이버 축척 ≈300m (스크린샷과 동일) */
-const BUS_STOP_MAP_ZOOM = 15;
+/** 정류장 지도 기본 배율 — 네이버 축척 500m, 제주항국제여객터미널 핀까지 표시 */
+const BUS_STOP_MAP_ZOOM = 14;
 const CITY_TOUR_ETA_REFRESH_MS = 30_000;
 
 const COPY = {
@@ -77,12 +77,6 @@ const COPY = {
     en: "ETA",
     ja: "到着",
     zh: "到达",
-  },
-  legendTitle: {
-    ko: "범례",
-    en: "Legend",
-    ja: "凡例",
-    zh: "图例",
   },
   legendBusDongmun: {
     ko: "동문시장 버스",
@@ -1120,9 +1114,6 @@ export default function BusStopMapView({ active = true }: { active?: boolean }) 
       {status === "ready" ? (
         <>
           <div className="pointer-events-none absolute left-[0.7cqw] top-[0.7cqh] z-20 max-w-[42%] rounded-[0.6cqw] bg-white/95 px-[0.7cqw] py-[0.55cqh] shadow-md ring-1 ring-slate-200/80">
-            <div className="mb-[0.3cqh] text-[1.05cqh] font-bold text-slate-700">
-              {COPY.legendTitle[language]}
-            </div>
             <div className="flex flex-col gap-[0.28cqh] text-[1cqh] font-semibold text-slate-800">
               <LegendPinRow
                 mark="B"
