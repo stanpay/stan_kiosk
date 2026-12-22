@@ -1,4 +1,4 @@
-import { useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { useLanguage } from "../contexts/LanguageContext";
 import {
@@ -10,6 +10,34 @@ import {
   type FaqItem,
 } from "../data/faq";
 import type { LocalizedText } from "../lib/i18n";
+import type { LanguageCode } from "../lib/languages";
+import { FAQ_SPEAK_EVENT, speakText, stopSpeech } from "../lib/speech";
+
+function answerFor(
+  item: FaqItem,
+  district: FaqDistrict,
+  language: LanguageCode,
+): string {
+  return (
+    item.answersByDistrict?.[district]?.[language] ??
+    item.answer?.[language] ??
+    ""
+  );
+}
+
+function speechFor(
+  item: FaqItem,
+  district: FaqDistrict,
+  language: LanguageCode,
+): string {
+  const parts = [item.question[language]];
+  if (item.answersByDistrict) {
+    parts.push(DISTRICT_LABEL[district][language]);
+  }
+  const answer = answerFor(item, district, language);
+  if (answer) parts.push(answer);
+  return parts.join(" ");
+}
 
 const ANSWER_MAX_CQH = 2.3;
 const ANSWER_MIN_CQH = 1.55;
@@ -84,12 +112,63 @@ export default function FaqPage() {
     setCategory(next);
     const first = FAQ_ITEMS.find((item) => item.category === next);
     setSelectedId(first?.id ?? "");
+    if (first) {
+      speakText(speechFor(first, activeDistrict, language), language);
+    }
   };
 
-  const districtAnswer =
-    selected?.answersByDistrict?.[activeDistrict]?.[language] ??
-    selected?.answer?.[language] ??
-    "";
+  const districtAnswer = selected
+    ? answerFor(selected, activeDistrict, language)
+    : "";
+
+  const currentSpeechRef = useRef(
+    selected ? speechFor(selected, activeDistrict, language) : "",
+  );
+  const languageRef = useRef(language);
+
+  useEffect(() => {
+    currentSpeechRef.current = selected
+      ? speechFor(selected, activeDistrict, language)
+      : "";
+    languageRef.current = language;
+  }, [selected, activeDistrict, language]);
+
+  // FAQ 메뉴로 들어오면 화면에 처음 표시되는 내용을 읽는다.
+  useEffect(() => {
+    if ("speechSynthesis" in window) {
+      window.speechSynthesis.getVoices();
+    }
+    speakText(currentSpeechRef.current, languageRef.current);
+
+    const speakCurrent = () => {
+      speakText(currentSpeechRef.current, languageRef.current);
+    };
+    window.addEventListener(FAQ_SPEAK_EVENT, speakCurrent);
+
+    return () => {
+      window.removeEventListener(FAQ_SPEAK_EVENT, speakCurrent);
+      stopSpeech();
+    };
+  }, []);
+
+  const previousLanguage = useRef(language);
+  useEffect(() => {
+    if (previousLanguage.current === language) return;
+    previousLanguage.current = language;
+    stopSpeech();
+  }, [language]);
+
+  const selectItem = (item: FaqItem) => {
+    setSelectedId(item.id);
+    speakText(speechFor(item, activeDistrict, language), language);
+  };
+
+  const selectDistrict = (district: FaqDistrict) => {
+    setActiveDistrict(district);
+    if (selected?.answersByDistrict) {
+      speakText(speechFor(selected, district, language), language);
+    }
+  };
 
   return (
     <section className="flex h-full min-h-0 w-full flex-col gap-[1cqh]">
@@ -168,7 +247,7 @@ export default function FaqPage() {
                     type="button"
                     role="tab"
                     aria-selected={active}
-                    onClick={() => setActiveDistrict(district)}
+                    onClick={() => selectDistrict(district)}
                     className={[
                       "min-h-[4.6cqh] flex-1 rounded-[0.65cqw] px-[0.6cqw] text-[1.55cqh] font-semibold transition-colors",
                       active
@@ -199,7 +278,7 @@ export default function FaqPage() {
                 <button
                   key={item.id}
                   type="button"
-                  onClick={() => setSelectedId(item.id)}
+                  onClick={() => selectItem(item)}
                   className={[
                     "rounded-[0.65cqw] px-[0.5cqw] py-[0.55cqh] text-center font-semibold leading-snug transition-colors",
                     category === "general"

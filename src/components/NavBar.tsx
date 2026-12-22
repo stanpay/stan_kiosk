@@ -1,7 +1,8 @@
-import { NavLink } from "react-router-dom";
+import { NavLink, useLocation } from "react-router-dom";
 import { useLanguage } from "../contexts/LanguageContext";
 import { useReachMode } from "../contexts/ReachModeContext";
 import { LANGUAGES, type LanguageCode } from "../lib/languages";
+import { FAQ_SPEAK_EVENT } from "../lib/speech";
 
 type LocalizedLines = Record<LanguageCode, readonly string[]>;
 type LocalizedText = Record<LanguageCode, string>;
@@ -172,6 +173,7 @@ const NAV_ITEMS: NavItem[] = [
 export default function NavBar() {
   const { language, setLanguage } = useLanguage();
   const { isReachMode, toggleReachMode } = useReachMode();
+  const { pathname } = useLocation();
 
   return (
     <nav
@@ -194,6 +196,13 @@ export default function NavBar() {
           key={item.to}
           to={item.to}
           end={item.end ?? false}
+          onClick={() => {
+            // 다른 화면에서 FAQ로 들어오면 페이지가 열리면서 읽는다.
+            // 이미 FAQ 화면이면 다시 눌러도 현재 내용을 읽는다.
+            if (item.to === "/faq" && pathname === "/faq") {
+              window.dispatchEvent(new Event(FAQ_SPEAK_EVENT));
+            }
+          }}
           className={({ isActive }) =>
             [
               "flex min-h-[5.2cqh] flex-col items-center justify-center rounded-[0.6cqw] px-[0.4cqw] py-[0.7cqh] text-center transition-colors",
