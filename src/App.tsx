@@ -3,6 +3,7 @@ import Layout from "./components/Layout";
 import CenterPage from "./pages/CenterPage";
 import FaqPage from "./pages/FaqPage";
 import MapPage from "./pages/MapPage";
+import SignagePage from "./pages/SignagePage";
 import { LanguageProvider } from "./contexts/LanguageContext";
 import { ReachModeProvider } from "./contexts/ReachModeContext";
 
@@ -17,6 +18,7 @@ function App() {
       <ReachModeProvider>
         <BrowserRouter>
           <Routes>
+            <Route path="signage" element={<SignagePage />} />
             <Route element={<Layout />}>
               <Route index element={<CenterPage />} />
               <Route path="stores" element={<KeepAliveRoute />} />
