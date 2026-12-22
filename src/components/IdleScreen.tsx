@@ -1,5 +1,10 @@
-/** 대기화면 영상 — 한글 버전만 사용 */
-const IDLE_VIDEO_SRC = "/videos/jeju-traveler-center-ko.mp4";
+import { useEffect, useRef, useState } from "react";
+
+/** 대기화면 영상 — 한글 버전 다음 영어 자막 버전을 이어서 반복 재생 */
+const IDLE_VIDEOS = [
+  "/videos/jeju-traveler-center-ko.mp4",
+  "/videos/jeju-traveler-center-en.mp4",
+];
 
 type IdleScreenProps = {
   onDismiss: () => void;
@@ -58,6 +63,22 @@ function TouchIcon({ className }: { className?: string }) {
 }
 
 export default function IdleScreen({ onDismiss }: IdleScreenProps) {
+  const [videoIndex, setVideoIndex] = useState(0);
+  const videoRef = useRef<HTMLVideoElement>(null);
+  const nextVideoSrc = IDLE_VIDEOS[(videoIndex + 1) % IDLE_VIDEOS.length];
+
+  useEffect(() => {
+    const video = videoRef.current;
+    if (!video) return;
+    video.play().catch(() => {
+      /* 자동 재생이 막히면 다음 사용자 조작까지 대기 */
+    });
+  }, [videoIndex]);
+
+  const playNextVideo = () => {
+    setVideoIndex((index) => (index + 1) % IDLE_VIDEOS.length);
+  };
+
   return (
     <button
       type="button"
@@ -67,15 +88,29 @@ export default function IdleScreen({ onDismiss }: IdleScreenProps) {
     >
       <div className="flex min-h-0 w-full flex-1 items-center justify-center px-[3cqw] pb-[16cqh] pt-[2cqh]">
         <video
-          src={IDLE_VIDEO_SRC}
+          key={IDLE_VIDEOS[videoIndex]}
+          ref={videoRef}
+          src={IDLE_VIDEOS[videoIndex]}
           className="pointer-events-none max-h-full w-full object-contain"
           autoPlay
-          loop
           muted
           playsInline
           preload="auto"
           disablePictureInPicture
-          aria-label="제주여행자센터 안내 영상"
+          onEnded={playNextVideo}
+          aria-label={
+            videoIndex === 0
+              ? "제주여행자센터 안내 영상"
+              : "Jeju Traveler Center guide video"
+          }
+        />
+        <video
+          src={nextVideoSrc}
+          className="hidden"
+          muted
+          playsInline
+          preload="auto"
+          aria-hidden
         />
       </div>
 
