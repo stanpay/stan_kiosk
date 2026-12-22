@@ -2,15 +2,8 @@ import { useEffect, useState } from "react";
 import { useLanguage } from "../contexts/LanguageContext";
 import type { LanguageCode } from "../lib/languages";
 import {
-  BUS_HEADERS,
   BUS_LEGEND,
-  BUS_REFRESH_MS,
   BUS_STOP_GROUPS,
-  BUS_TYPE_COLOR,
-  formatBusEta,
-  routeTypeOf,
-  type BusRouteType,
-  type BusStopGroup,
 } from "../data/transportBus";
 import {
   TAXI_COPY,
@@ -21,25 +14,22 @@ import {
   formatTaxiFare,
 } from "../data/transportTaxi";
 import {
-  fetchBusArrivals,
-  getCachedBusArrivals,
-  mapArrivalsToCorridors,
-  type BusArrivalsByStation,
-  type CorridorSoonest,
-} from "../services/jejuBus";
-import {
   fetchTaxiEtas,
   getCachedTaxiEtas,
 } from "../services/kakaoTaxiEta";
 import BusStopMapView from "../components/BusStopMapView";
 import CityTourPanel from "../components/CityTourPanel";
+import CruiseShuttlePanel from "../components/CruiseShuttlePanel";
 import { CITY_TOUR_COPY, CITY_TOUR_PIN_COLOR } from "../data/cityTour";
+import { CRUISE_PIN_COLOR, CRUISE_SHUTTLE_COPY } from "../data/transportCruise";
 import {
-  getDongmunCityTourBanner,
-  type CityTourDongmunBanner,
-} from "../services/cityTourBus";
+  BusStopGroupTable,
+  CityTourDongmunBannerBar,
+  useBusArrivals,
+  useDongmunCityTourBanner,
+} from "../components/BusArrivalInfo";
 
-type TransportTab = "bus" | "stops" | "cityTour" | "taxi";
+type TransportTab = "bus" | "cruise" | "stops" | "cityTour" | "taxi";
 
 const TAB_LABELS: Record<TransportTab, Record<LanguageCode, string>> = {
   bus: {
@@ -48,6 +38,7 @@ const TAB_LABELS: Record<TransportTab, Record<LanguageCode, string>> = {
     ja: "バス情報",
     zh: "巴士信息",
   },
+  cruise: CRUISE_SHUTTLE_COPY.tab,
   stops: {
     ko: "정류장",
     en: "Stops",
@@ -63,95 +54,16 @@ const TAB_LABELS: Record<TransportTab, Record<LanguageCode, string>> = {
   },
 };
 
-const TABS: TransportTab[] = ["bus", "cityTour", "stops", "taxi"];
+const TABS: TransportTab[] = ["bus", "cruise", "cityTour", "stops", "taxi"];
 
 /** 탭 활성 색 — 지도 핀과 맞춤 (버스=동문 틸) */
 const TAB_ACTIVE_STYLE: Record<TransportTab, string> = {
   bus: "bg-[#0d9488] text-white shadow-sm",
+  cruise: "text-white shadow-sm",
   stops: "bg-slate-900 text-white shadow-sm",
   cityTour: "text-white shadow-sm",
   taxi: "text-white shadow-sm",
 };
-
-function LiveBadge({ label }: { label: string }) {
-  return (
-    <span className="mt-[0.15cqh] block text-[0.95cqh] font-medium leading-none text-white/85">
-      {label}
-    </span>
-  );
-}
-
-function RouteTypeMark({ type }: { type: BusRouteType }) {
-  return (
-    <span
-      className="inline-flex h-[1.25cqh] w-[1.25cqh] shrink-0 items-center justify-center rounded-full text-[0.6cqh] font-bold text-white"
-      style={{ backgroundColor: BUS_TYPE_COLOR[type] }}
-    >
-      B
-    </span>
-  );
-}
-
-function RouteNoLine({ no, type }: { no: string; type: BusRouteType }) {
-  return (
-    <span className="inline-flex items-center justify-center gap-[0.2cqw] whitespace-nowrap text-black">
-      <RouteTypeMark type={type} />
-      <span>{no}</span>
-    </span>
-  );
-}
-
-function SoonestEtaCell({
-  loading,
-  soonest,
-  routeType,
-  language,
-  accentColor,
-}: {
-  loading: boolean;
-  soonest?: CorridorSoonest;
-  routeType: BusRouteType;
-  language: LanguageCode;
-  accentColor: string;
-}) {
-  if (loading) {
-    return <span className="text-black">…</span>;
-  }
-  if (!soonest) {
-    return <span className="text-black">—</span>;
-  }
-  return (
-    <span className="inline-flex flex-col items-center justify-center gap-[0.1cqh]">
-      <RouteNoLine no={soonest.routeNo} type={routeType} />
-      <span
-        className="text-[1.15cqh] font-semibold leading-none"
-        style={{ color: accentColor }}
-      >
-        {formatBusEta(soonest.minutes, language)}
-      </span>
-    </span>
-  );
-}
-
-function etasFromCache(
-  cached: BusArrivalsByStation | null,
-  group: BusStopGroup,
-): {
-  sideA: Record<string, CorridorSoonest>;
-  sideB: Record<string, CorridorSoonest>;
-} {
-  if (!cached) return { sideA: {}, sideB: {} };
-  return {
-    sideA: mapArrivalsToCorridors(
-      cached[group.sideA.id]?.arrivals ?? [],
-      group.corridors,
-    ),
-    sideB: mapArrivalsToCorridors(
-      cached[group.sideB.id]?.arrivals ?? [],
-      group.corridors,
-    ),
-  };
-}
 
 export default function TransportPage({ active = true }: { active?: boolean }) {
   const { language } = useLanguage();
@@ -166,13 +78,15 @@ export default function TransportPage({ active = true }: { active?: boolean }) {
           <BusStopMapView active={active} />
         ) : tab === "cityTour" ? (
           <CityTourPanel language={language} active={active} />
+        ) : tab === "cruise" ? (
+          <CruiseShuttlePanel language={language} active={active} />
         ) : (
           <TaxiPanel language={language} active={active} />
         )}
       </div>
 
       <div
-        className="flex w-full shrink-0 gap-[0.7cqw]"
+        className="flex w-full shrink-0 gap-[0.45cqw]"
         role="tablist"
         aria-label="교통정보 분류"
       >
@@ -186,7 +100,8 @@ export default function TransportPage({ active = true }: { active?: boolean }) {
               aria-selected={selected}
               onClick={() => setTab(id)}
               className={[
-                "min-h-[4.4cqh] flex-1 rounded-[0.7cqw] px-[1cqw] text-[1.55cqh] font-semibold transition-colors",
+                "min-h-[4.4cqh] min-w-0 flex-1 rounded-[0.7cqw] px-[0.25cqw] text-[1.25cqh] font-semibold leading-tight transition-colors",
+                id === "cruise" ? "whitespace-pre-line" : "whitespace-nowrap",
                 selected
                   ? TAB_ACTIVE_STYLE[id]
                   : "bg-white text-slate-700 ring-1 ring-slate-200 hover:bg-slate-50",
@@ -196,7 +111,9 @@ export default function TransportPage({ active = true }: { active?: boolean }) {
                   ? { backgroundColor: TAXI_PIN_COLOR }
                   : selected && id === "cityTour"
                     ? { backgroundColor: CITY_TOUR_PIN_COLOR }
-                    : undefined
+                    : selected && id === "cruise"
+                      ? { backgroundColor: CRUISE_PIN_COLOR }
+                      : undefined
               }
             >
               {TAB_LABELS[id][language]}
@@ -215,55 +132,8 @@ function BusPanel({
   language: LanguageCode;
   active: boolean;
 }) {
-  const cached = getCachedBusArrivals();
-  const [arrivals, setArrivals] = useState<BusArrivalsByStation | null>(
-    () => cached,
-  );
-  const [loading, setLoading] = useState(() => !cached);
-  const [error, setError] = useState(false);
-  const [cityTourBanner, setCityTourBanner] =
-    useState<CityTourDongmunBanner>(() => getDongmunCityTourBanner());
-
-  useEffect(() => {
-    let cancelled = false;
-
-    const load = async (force: boolean) => {
-      try {
-        const data = await fetchBusArrivals(
-          force ? { force: true } : undefined,
-        );
-        if (cancelled) return;
-        setArrivals(data);
-        setError(false);
-        setLoading(false);
-      } catch {
-        if (cancelled) return;
-        setError(true);
-        setLoading(false);
-      }
-    };
-
-    void load(false);
-    if (!active) {
-      return () => {
-        cancelled = true;
-      };
-    }
-
-    const id = window.setInterval(() => void load(true), BUS_REFRESH_MS);
-    return () => {
-      cancelled = true;
-      window.clearInterval(id);
-    };
-  }, [active]);
-
-  useEffect(() => {
-    const tick = () => setCityTourBanner(getDongmunCityTourBanner());
-    tick();
-    if (!active) return;
-    const id = window.setInterval(tick, BUS_REFRESH_MS);
-    return () => window.clearInterval(id);
-  }, [active]);
+  const { arrivals, loading, error } = useBusArrivals(active);
+  const cityTourBanner = useDongmunCityTourBanner(active);
 
   const errorLabel =
     language === "en"
@@ -315,52 +185,10 @@ function BusPanel({
               flexClass="min-h-0 flex-1"
             />
             {group.id === "dongmun" ? (
-              <div
-                className="mt-[0.45cqh] flex shrink-0 flex-wrap items-center justify-center gap-x-[1.2cqw] gap-y-[0.25cqh] rounded-[0.55cqw] px-[1cqw] py-[0.55cqh] text-[1.25cqh] text-white"
-                style={{ backgroundColor: CITY_TOUR_PIN_COLOR }}
-              >
-                <span className="font-bold whitespace-nowrap">
-                  {CITY_TOUR_COPY.tab[language]}
-                </span>
-                {cityTourBanner.ended ? (
-                  <span className="font-extrabold">
-                    {cityTourBanner.mondayClosed
-                      ? CITY_TOUR_COPY.mondayClosed[language]
-                      : CITY_TOUR_COPY.liveEnded[language]}
-                  </span>
-                ) : (
-                  <>
-                    {cityTourBanner.scheduled ? (
-                      <span className="whitespace-nowrap">
-                        <span className="font-semibold opacity-90">
-                          {CITY_TOUR_COPY.bannerSched[language]}
-                        </span>{" "}
-                        <span className="font-extrabold tabular-nums">
-                          {cityTourBanner.scheduled}
-                        </span>
-                      </span>
-                    ) : null}
-                    {cityTourBanner.minutes != null ? (
-                      <span className="whitespace-nowrap">
-                        {cityTourBanner.minutes <= 1 ? (
-                          <span className="font-extrabold">
-                            {formatBusEta(cityTourBanner.minutes, language)}
-                          </span>
-                        ) : (
-                          <>
-                            <span className="font-semibold opacity-90">
-                              {CITY_TOUR_COPY.bannerRemain[language]}
-                            </span>{" "}
-                            <span className="font-extrabold tabular-nums">
-                              {formatBusEta(cityTourBanner.minutes, language)}
-                            </span>
-                          </>
-                        )}
-                      </span>
-                    ) : null}
-                  </>
-                )}
-              </div>
+              <CityTourDongmunBannerBar
+                language={language}
+                banner={cityTourBanner}
+              />
             ) : null}
           </div>
         ))}
@@ -369,105 +197,11 @@ function BusPanel({
   );
 }
 
-function BusStopGroupTable({
-  group,
-  language,
-  loading,
-  arrivals,
-  flexClass = "flex-1",
-}: {
-  group: BusStopGroup;
-  language: LanguageCode;
-  loading: boolean;
-  arrivals: BusArrivalsByStation | null;
-  flexClass?: string;
-}) {
-  const { sideA, sideB } = etasFromCache(arrivals, group);
-
+function LiveBadge({ label }: { label: string }) {
   return (
-    <div className={`flex min-h-0 ${flexClass} flex-col overflow-hidden`}>
-      <h3
-        className="mb-[0.35cqh] shrink-0 text-center text-[1.35cqh] font-bold"
-        style={{ color: group.pinColor }}
-      >
-        {group.title[language]}
-      </h3>
-      <div className="min-h-0 flex-1 overflow-hidden">
-        <table className="h-full w-full table-fixed border-collapse text-center text-[1.1cqh] leading-tight text-slate-800 [&_th]:overflow-hidden [&_th]:align-middle [&_td]:overflow-hidden [&_td]:align-middle">
-          <colgroup>
-            <col className="w-[14%]" />
-            <col className="w-[48%]" />
-            <col className="w-[19%]" />
-            <col className="w-[19%]" />
-          </colgroup>
-          <thead>
-            <tr className="text-white" style={{ backgroundColor: group.pinColor }}>
-              <th className="px-[0.35cqw] py-[0.45cqh] font-semibold">
-                {BUS_HEADERS.route[language]}
-              </th>
-              <th className="px-[0.35cqw] py-[0.45cqh] font-semibold">
-                {BUS_HEADERS.stops[language]}
-              </th>
-              <th className="px-[0.3cqw] py-[0.35cqh] font-semibold leading-tight">
-                {group.sideA.name[language]}
-                <LiveBadge label={BUS_HEADERS.live[language]} />
-              </th>
-              <th className="px-[0.3cqw] py-[0.35cqh] font-semibold leading-tight">
-                {group.sideB.name[language]}
-                <LiveBadge label={BUS_HEADERS.live[language]} />
-              </th>
-            </tr>
-          </thead>
-          <tbody>
-            {group.corridors.map((row, index) => {
-              const soonA = sideA[row.id];
-              const soonB = sideB[row.id];
-              const zebra = index % 2 === 0;
-
-              return (
-                <tr
-                  key={row.id}
-                  className={zebra ? "bg-white" : "bg-slate-50"}
-                >
-                  <td className="px-[0.25cqw] py-[0.15cqh] font-semibold">
-                    <span className="inline-flex flex-col items-center justify-center gap-[0.45cqh]">
-                      {row.routes.map((item) => (
-                        <RouteNoLine
-                          key={item.no}
-                          no={item.no}
-                          type={item.type}
-                        />
-                      ))}
-                    </span>
-                  </td>
-                  <td className="px-[0.45cqw] py-[0.2cqh] text-[1.05cqh] leading-snug break-keep">
-                    {row.stops[language]}
-                  </td>
-                  <td className="px-[0.25cqw] py-[0.15cqh] font-semibold">
-                    <SoonestEtaCell
-                      loading={loading}
-                      soonest={soonA}
-                      routeType={routeTypeOf(row, soonA?.routeNo ?? "")}
-                      language={language}
-                      accentColor={group.pinColor}
-                    />
-                  </td>
-                  <td className="px-[0.25cqw] py-[0.15cqh] font-semibold">
-                    <SoonestEtaCell
-                      loading={loading}
-                      soonest={soonB}
-                      routeType={routeTypeOf(row, soonB?.routeNo ?? "")}
-                      language={language}
-                      accentColor={group.pinColor}
-                    />
-                  </td>
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
-      </div>
-    </div>
+    <span className="mt-[0.15cqh] block text-[0.95cqh] font-medium leading-none text-white/85">
+      {label}
+    </span>
   );
 }
 
