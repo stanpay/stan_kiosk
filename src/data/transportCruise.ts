@@ -184,7 +184,7 @@ export const CRUISE_SHUTTLE_COPY = {
     zh: "免费接驳巴士",
   },
   freeShuttleRoute: {
-    ko: "제주국제크루즈터미널 → 칠성로상점가 입구, 관덕정",
+    ko: "제주국제크루즈터미널 →\n칠성로상점가 입구, 관덕정",
     en: "Jeju International Cruise Terminal → Chilseong-ro Shopping Street entrance, Gwandeokjeong",
     ja: "済州国際クルーズターミナル → 七星路商店街入口、観徳亭",
     zh: "济州国际邮轮码头 → 七星路商业街入口、观德亭",

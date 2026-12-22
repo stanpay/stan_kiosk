@@ -164,21 +164,13 @@ function etasFromCache(
 export function CityTourDongmunBannerBar({
   language,
   banner,
-  className,
 }: {
   language: LanguageCode;
   banner: CityTourDongmunBanner;
-  /** 화면별로 배너 높이·글자 크기를 바꿀 때 사용 */
-  className?: string;
 }) {
   return (
     <div
-      className={[
-        "mt-[0.45cqh] flex shrink-0 flex-wrap items-center justify-center gap-x-[1.2cqw] gap-y-[0.25cqh] rounded-[0.55cqw] px-[1cqw] py-[0.55cqh] text-[1.25cqh] text-white",
-        className,
-      ]
-        .filter(Boolean)
-        .join(" ")}
+      className="mt-[0.45cqh] flex shrink-0 flex-wrap items-center justify-center gap-x-[1.2cqw] gap-y-[0.25cqh] rounded-[0.55cqw] px-[1cqw] py-[0.55cqh] text-[1.25cqh] text-white"
       style={{ backgroundColor: CITY_TOUR_PIN_COLOR }}
     >
       <span className="font-bold whitespace-nowrap">

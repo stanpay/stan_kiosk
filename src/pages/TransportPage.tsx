@@ -79,7 +79,7 @@ export default function TransportPage({ active = true }: { active?: boolean }) {
         ) : tab === "cityTour" ? (
           <CityTourPanel language={language} active={active} />
         ) : tab === "cruise" ? (
-          <CruiseShuttlePanel language={language} active={active} />
+          <CruiseShuttlePanel language={language} />
         ) : (
           <TaxiPanel language={language} active={active} />
         )}

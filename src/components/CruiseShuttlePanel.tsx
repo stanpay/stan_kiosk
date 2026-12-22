@@ -1,9 +1,5 @@
 import type { CSSProperties } from "react";
 import {
-  CityTourDongmunBannerBar,
-  useDongmunCityTourBanner,
-} from "./BusArrivalInfo";
-import {
   CRUISE_ACCENT_COLOR,
   CRUISE_BUS_ICON_SRC,
   CRUISE_DIAGRAM_SRC,
@@ -16,6 +12,13 @@ import type { LanguageCode } from "../lib/languages";
 /** 원본 노선도 좌표(904.551 × 365pt)를 이미지 기준 백분율로 환산 */
 const DIAGRAM_WIDTH = 904.551;
 const DIAGRAM_HEIGHT = 365;
+
+/**
+ * 상단 노선도 안의 버스 아이콘과 같은 크기로 맞춘 하단 아이콘 너비.
+ * 상단 아이콘의 주황 원은 노선도 너비의 5.833%이고,
+ * 하단 아이콘 파일에서 주황 원은 파일 너비의 214/234를 차지한다.
+ */
+const BUS_ICON_WIDTH = `${(0.058333 / (214 / 234)) * 100}%`;
 
 function at(x: number, y: number): CSSProperties {
   return {
@@ -72,7 +75,7 @@ function StopLabel({
       y={y}
       className={[
         "font-bold text-[#231916]",
-        language === "en" ? "text-[2.35cqw]" : "text-[2.75cqw]",
+        language === "en" ? "text-[2.35cqw]" : language === "ja" ? "text-[2.55cqw]" : "text-[2.9cqw]",
       ].join(" ")}
     >
       {`${area}\n${name}`}
@@ -82,16 +85,13 @@ function StopLabel({
 
 export default function CruiseShuttlePanel({
   language,
-  active = true,
 }: {
   language: LanguageCode;
-  active?: boolean;
 }) {
   const copy = CRUISE_SHUTTLE_COPY;
-  const cityTourBanner = useDongmunCityTourBanner(active);
   const categorySize =
     language === "ko" || language === "zh"
-      ? "text-[2.55cqw]"
+      ? "text-[2.7cqw]"
       : language === "ja"
         ? "text-[1.55cqw]"
         : "text-[1.85cqw]";
@@ -118,7 +118,7 @@ export default function CruiseShuttlePanel({
           centered={false}
           className={[
             "whitespace-nowrap font-bold text-[#231916]",
-            language === "en" ? "text-[3.15cqw]" : "text-[3.45cqw]",
+            language === "en" ? "text-[3.35cqw]" : "text-[3.7cqw]",
           ].join(" ")}
         >
           {copy.diagramTitle[language]}
@@ -144,7 +144,7 @@ export default function CruiseShuttlePanel({
           y={language === "ko" ? 251 : 247}
           className={[
             "font-medium",
-            language === "ko" ? "text-[1.75cqw]" : "text-[1.45cqw]",
+            language === "ko" ? "text-[2cqw]" : "text-[1.65cqw]",
           ].join(" ")}
           style={{ color: CRUISE_NOTE_COLOR }}
         >
@@ -180,37 +180,30 @@ export default function CruiseShuttlePanel({
             src={CRUISE_BUS_ICON_SRC}
             alt=""
             draggable={false}
-            className="h-[3.5cqh] w-auto select-none"
+            className="h-auto shrink-0 select-none"
+            style={{ width: BUS_ICON_WIDTH }}
           />
-          <h2 className="text-[2.05cqh] font-bold leading-none text-[#3a3533]">
+          <h2 className="text-[2.4cqh] font-bold leading-none text-[#3a3533]">
             {copy.routesTitle[language]}
           </h2>
         </div>
 
-        <div className="mt-[0.35cqh] flex shrink-0 flex-col">
-          <CityTourDongmunBannerBar
-            language={language}
-            banner={cityTourBanner}
-            className="min-h-[6cqh] !py-[1.35cqh] !text-[1.7cqh]"
-          />
-        </div>
-
         <div className="mt-[0.7cqh] flex flex-col gap-[0.7cqh] pl-[3.2cqw] text-[#3a3533]">
           <div>
-            <h3 className="text-[2.25cqh] font-bold leading-tight">
+            <h3 className="text-[2.6cqh] font-bold leading-tight">
               - {copy.freeShuttle[language]}
             </h3>
             <p
               className={[
-                "mt-[0.35cqh] font-medium leading-snug break-keep",
-                language === "en" ? "text-[1.65cqh]" : "text-[2cqh]",
+                "mt-[0.35cqh] font-medium leading-snug break-keep whitespace-pre-line",
+                language === "en" ? "text-[1.8cqh]" : "text-[2.12cqh]",
               ].join(" ")}
             >
               {copy.freeShuttleRoute[language]}
             </p>
           </div>
 
-          <h3 className="text-[1.6cqh] font-bold leading-tight">
+          <h3 className="text-[1.9cqh] font-bold leading-tight">
             - {copy.paidBus[language]}
           </h3>
 
@@ -219,7 +212,7 @@ export default function CruiseShuttlePanel({
               <h4
                 className={[
                   "font-semibold leading-tight break-keep",
-                  language === "en" ? "text-[1.3cqh]" : "text-[1.45cqh]",
+                  language === "en" ? "text-[1.5cqh]" : "text-[1.7cqh]",
                 ].join(" ")}
                 style={{ color: CRUISE_ACCENT_COLOR }}
               >
@@ -231,7 +224,7 @@ export default function CruiseShuttlePanel({
                     key={line.id}
                     className={[
                       "leading-snug break-keep",
-                      language === "en" ? "text-[1.18cqh]" : "text-[1.32cqh]",
+                      language === "en" ? "text-[1.3cqh]" : "text-[1.45cqh]",
                     ].join(" ")}
                   >
                     {line.segments[language].map((segment, index) => (
