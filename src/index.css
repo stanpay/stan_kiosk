@@ -41,6 +41,24 @@ body,
   --kiosk-scale: 0.8;
 }
 
+/* 네이버 지도 로고는 표시만 하고 외부 페이지로 이동하지 않는다 */
+.kiosk-frame a:has(img[alt="NAVER"]),
+.kiosk-frame img[alt="NAVER"] {
+  pointer-events: none !important;
+  cursor: default;
+}
+
+/* FAQ 지도는 하단이 가려지지 않아, 매장·편의시설처럼 로고가 보이지 않게 맞춘다 */
+.faq-walk-map {
+  touch-action: none;
+}
+
+.faq-walk-map img[alt="NAVER"],
+.faq-walk-map a:has(img[alt="NAVER"]),
+.faq-walk-map div:has(> a > img[alt="NAVER"]) {
+  display: none !important;
+}
+
 /* stan.ai.kr 동일: 한 줄 넘침 시 좌→우 마키 */
 .marquee-on-overflow {
   /* inline-block 베이스라인 여백으로 아래가 밀리지 않도록 block 유지 */

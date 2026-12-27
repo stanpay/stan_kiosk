@@ -14,6 +14,15 @@ import {
 } from "../data/facilities";
 import { useNaverMapZoom } from "../hooks/useNaverMapZoom";
 import { loadNaverMaps } from "../lib/naverMaps";
+import {
+  lockNaverMapChrome,
+  naverKioskLogoOptions,
+} from "../lib/naverMapChrome";
+import {
+  buildKioskLocationPin,
+  KIOSK_FACING_CAPTION,
+  setKioskLocationPinTitle,
+} from "../lib/kioskLocationPin";
 import { SHOPPING_AREA_COLORS } from "../data/shoppingAreaPolygons";
 import {
   attachShoppingAreaOverlays,
@@ -105,21 +114,6 @@ type MarkerEntry = {
   marker: naver.maps.Marker;
   facility: Facility;
 };
-
-function buildMyLocationPin(title: string) {
-  const root = document.createElement("div");
-  root.style.cssText = "position:absolute;width:0;height:0;pointer-events:none;";
-  root.title = title;
-  const pulse = document.createElement("div");
-  pulse.style.cssText =
-    "position:absolute;width:28px;height:28px;transform:translate(-50%,-50%);border-radius:9999px;background:rgba(34,197,94,.25);";
-  const dot = document.createElement("div");
-  dot.style.cssText =
-    "position:absolute;width:14px;height:14px;transform:translate(-50%,-50%);border-radius:9999px;background:#22c55e;border:2.5px solid #fff;box-shadow:0 1px 4px rgba(0,0,0,.3);";
-  root.appendChild(pulse);
-  root.appendChild(dot);
-  return root;
-}
 
 function setFacilityPinLabel(content: HTMLElement, text: string) {
   const label = content.querySelector(
@@ -415,6 +409,7 @@ export default function FacilityMapView({
 
   useEffect(() => {
     let cancelled = false;
+    let unlockChrome: (() => void) | null = null;
 
     const run = async () => {
       setStatus("loading");
@@ -449,8 +444,10 @@ export default function FacilityMapView({
           zoom: KIOSK_FIXED_LOCATION.zoom,
           maxZoom: 21,
           minZoom: 12,
+          ...naverKioskLogoOptions(),
         });
         mapRef.current = map;
+        unlockChrome = lockNaverMapChrome(mapContainerRef.current);
         areaOverlaysRef.current?.clear();
         areaOverlaysRef.current = attachShoppingAreaOverlays(map);
 
@@ -465,8 +462,12 @@ export default function FacilityMapView({
           zIndex: 100,
           clickable: false,
           icon: {
-            content: buildMyLocationPin(
+            content: buildKioskLocationPin(
               FACILITY_COPY.here[languageRef.current],
+              {
+                facingCaption:
+                  KIOSK_FACING_CAPTION[languageRef.current],
+              },
             ),
             anchor: new naver.maps.Point(0, 0),
           },
@@ -532,6 +533,8 @@ export default function FacilityMapView({
 
     return () => {
       cancelled = true;
+      unlockChrome?.();
+      unlockChrome = null;
       areaOverlaysRef.current?.clear();
       areaOverlaysRef.current = null;
       markersRef.current.forEach(({ marker }) => {
@@ -553,7 +556,11 @@ export default function FacilityMapView({
   useEffect(() => {
     const here = myLocationMarkerRef.current?.getIcon()?.content;
     if (here instanceof HTMLElement) {
-      here.title = FACILITY_COPY.here[language];
+      setKioskLocationPinTitle(
+        here,
+        FACILITY_COPY.here[language],
+        KIOSK_FACING_CAPTION[language],
+      );
     }
     markersRef.current.forEach(({ marker, facility }) => {
       const content = marker.getIcon()?.content;

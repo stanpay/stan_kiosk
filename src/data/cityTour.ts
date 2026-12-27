@@ -489,8 +489,8 @@ export type CityTourStop = {
   name: LocalizedText;
   /** 지도 핀용 짧은 라벨 (번호 제외 — 뱃지에 표시) */
   mapLabel: LocalizedText;
-  /** 가로 핀 말풍선 방향 */
-  labelSide?: "left" | "right";
+  /** 핀 말풍선 방향. down 이면 세모를 네모 위에 둔다. */
+  labelSide?: "left" | "right" | "down";
   latitude: number;
   longitude: number;
   /** BIS stationId (있을 때만) */
@@ -623,8 +623,8 @@ export const CITY_TOUR_STOPS: CityTourStop[] = [
       ja: "東門",
       zh: "东门",
     },
-    /** 버스 핀과 겹침 피하려고 좌측 */
-    labelSide: "left" as const,
+    /** 말풍선을 정류장 아래로 둔다. */
+    labelSide: "down" as const,
     latitude: 33.513162,
     longitude: 126.527109,
     stationId: "405001916",

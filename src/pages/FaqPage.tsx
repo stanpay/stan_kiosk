@@ -1,5 +1,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
+import DistrictWalkActions from "../components/DistrictWalkActions";
+import TravelerCenterWalkMap from "../components/TravelerCenterWalkMap";
 import { useLanguage } from "../contexts/LanguageContext";
 import {
   FAQ_CATEGORIES,
@@ -41,6 +43,7 @@ function speechFor(
 
 const ANSWER_MAX_CQH = 2.3;
 const ANSWER_MIN_CQH = 1.55;
+const MAP_ANSWER_MAX_CQH = 2.55;
 
 const DISTRICT_LABEL: Record<FaqDistrict, LocalizedText> = {
   칠성로: {
@@ -192,6 +195,10 @@ export default function FaqPage() {
             <FittingAnswer
               text={districtAnswer}
               storesCta={selected.storesCta}
+              centerWalkMap={selected.centerWalkMap}
+              districtWalk={
+                selected.districtWalkMap ? activeDistrict : undefined
+              }
               ctaLabel={FAQ_UI.storesCta[language]}
             />
           </>
@@ -303,29 +310,38 @@ export default function FaqPage() {
 function FittingAnswer({
   text,
   storesCta,
+  centerWalkMap,
+  districtWalk,
   ctaLabel,
 }: {
   text: string;
   storesCta?: boolean;
+  centerWalkMap?: boolean;
+  districtWalk?: FaqDistrict;
   ctaLabel: string;
 }) {
   const containerRef = useRef<HTMLDivElement>(null);
+  const textWrapRef = useRef<HTMLDivElement>(null);
   const textRef = useRef<HTMLParagraphElement>(null);
   const [fontCqh, setFontCqh] = useState(ANSWER_MAX_CQH);
 
   useLayoutEffect(() => {
     const container = containerRef.current;
+    const textWrap = textWrapRef.current;
     const paragraph = textRef.current;
     if (!container || !paragraph) return;
 
     const frame = container.closest(".kiosk-frame");
     const cqhPx = (frame?.clientHeight ?? window.innerHeight) / 100;
+    const fitTarget =
+      (centerWalkMap || districtWalk) && textWrap ? textWrap : container;
+    const maxCqh = centerWalkMap ? MAP_ANSWER_MAX_CQH : ANSWER_MAX_CQH;
 
-    let next = ANSWER_MAX_CQH;
+    let next = maxCqh;
     paragraph.style.fontSize = `${next * cqhPx}px`;
 
     while (
-      container.scrollHeight > container.clientHeight + 1 &&
+      fitTarget.scrollHeight > fitTarget.clientHeight + 1 &&
       next > ANSWER_MIN_CQH
     ) {
       next = Math.max(ANSWER_MIN_CQH, next - 0.05);
@@ -333,20 +349,29 @@ function FittingAnswer({
     }
 
     setFontCqh(next);
-  }, [text, storesCta]);
+  }, [text, storesCta, centerWalkMap, districtWalk]);
 
   return (
     <div
       ref={containerRef}
       className="flex min-h-0 flex-1 flex-col overflow-hidden px-[1.4cqw] py-[1.2cqh]"
     >
-      <p
-        ref={textRef}
-        className="whitespace-pre-wrap leading-relaxed text-slate-700"
-        style={{ fontSize: `${fontCqh}cqh` }}
+      <div
+        ref={textWrapRef}
+        className={
+          centerWalkMap || districtWalk
+            ? "min-h-0 flex-1 overflow-hidden"
+            : undefined
+        }
       >
-        {text}
-      </p>
+        <p
+          ref={textRef}
+          className="whitespace-pre-wrap leading-relaxed text-slate-700"
+          style={{ fontSize: `${fontCqh}cqh` }}
+        >
+          {text}
+        </p>
+      </div>
 
       {storesCta ? (
         <Link
@@ -356,6 +381,14 @@ function FittingAnswer({
           {ctaLabel}
         </Link>
       ) : null}
+
+      {centerWalkMap ? (
+        <div className="mt-[0.7cqh] h-[19.2cqh] w-full shrink-0">
+          <TravelerCenterWalkMap />
+        </div>
+      ) : null}
+
+      {districtWalk ? <DistrictWalkActions district={districtWalk} /> : null}
     </div>
   );
 }

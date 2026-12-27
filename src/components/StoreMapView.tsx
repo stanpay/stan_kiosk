@@ -2,6 +2,15 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useCloseOnIdle } from "../contexts/IdleContext";
 import { useLanguage } from "../contexts/LanguageContext";
 import { loadNaverMaps } from "../lib/naverMaps";
+import {
+  lockNaverMapChrome,
+  naverKioskLogoOptions,
+} from "../lib/naverMapChrome";
+import {
+  buildKioskLocationPin,
+  KIOSK_FACING_CAPTION,
+  setKioskLocationPinTitle,
+} from "../lib/kioskLocationPin";
 import { buildShoppingAreasBounds } from "../data/shoppingAreaPolygons";
 import {
   attachShoppingAreaOverlays,
@@ -64,8 +73,8 @@ function frameCurrentLocationBottomRight(
   map.setCenter(location);
   const size = map.getSize();
   // 중심을 좌·상으로 이동해야 고정 마커가 화면 우하단에 보임
-  const offsetX = Math.round(size.width * 0.36);
-  const offsetY = Math.round(size.height * 0.34);
+  const offsetX = Math.round(size.width * 0.28);
+  const offsetY = Math.round(size.height * 0.3);
   map.panBy(new window.naver!.maps.Point(-offsetX, -offsetY));
 }
 
@@ -144,21 +153,6 @@ function focusMapOnAreaSelection(
     left: 48,
     maxZoom: 18,
   });
-}
-
-function buildMyLocationPin(title: string) {
-  const root = document.createElement("div");
-  root.style.cssText = "position:absolute;width:0;height:0;pointer-events:none;";
-  root.title = title;
-  const pulse = document.createElement("div");
-  pulse.style.cssText =
-    "position:absolute;width:28px;height:28px;transform:translate(-50%,-50%);border-radius:9999px;background:rgba(34,197,94,.25);";
-  const dot = document.createElement("div");
-  dot.style.cssText =
-    "position:absolute;width:14px;height:14px;transform:translate(-50%,-50%);border-radius:9999px;background:#22c55e;border:2.5px solid #fff;box-shadow:0 1px 4px rgba(0,0,0,.3);";
-  root.appendChild(pulse);
-  root.appendChild(dot);
-  return root;
 }
 
 type MarkerEntry = {
@@ -415,6 +409,7 @@ export default function StoreMapView({ active = true }: { active?: boolean }) {
   useEffect(() => {
     let cancelled = false;
     let clusterRetryCount = 0;
+    let unlockChrome: (() => void) | null = null;
 
     const run = async () => {
       setStatus("loading");
@@ -458,8 +453,10 @@ export default function StoreMapView({ active = true }: { active?: boolean }) {
           maxZoom: 21,
           minZoom: 12,
           tileDuration: MAP_CLUSTER_ZOOM_ANIM_MS,
+          ...naverKioskLogoOptions(),
         });
         mapRef.current = map;
+        unlockChrome = lockNaverMapChrome(mapContainerRef.current);
         areaOverlaysRef.current?.clear();
         areaOverlaysRef.current = attachShoppingAreaOverlays(map);
 
@@ -474,8 +471,12 @@ export default function StoreMapView({ active = true }: { active?: boolean }) {
           zIndex: 100,
           clickable: false,
           icon: {
-            content: buildMyLocationPin(
+            content: buildKioskLocationPin(
               STORE_UI_COPY.here[languageRef.current],
+              {
+                facingCaption:
+                  KIOSK_FACING_CAPTION[languageRef.current],
+              },
             ),
             anchor: new naver.maps.Point(0, 0),
           },
@@ -1021,6 +1022,8 @@ export default function StoreMapView({ active = true }: { active?: boolean }) {
 
     return () => {
       cancelled = true;
+      unlockChrome?.();
+      unlockChrome = null;
       clusterExpansionSessionRef.current += 1;
       activeClusterExpansionRef.current = null;
       mapClusteringEnabledRef.current = false;
@@ -1056,7 +1059,11 @@ export default function StoreMapView({ active = true }: { active?: boolean }) {
     const marker = myLocationMarkerRef.current;
     const content = marker?.getIcon()?.content;
     if (content instanceof HTMLElement) {
-      content.title = STORE_UI_COPY.here[language];
+      setKioskLocationPinTitle(
+        content,
+        STORE_UI_COPY.here[language],
+        KIOSK_FACING_CAPTION[language],
+      );
     }
   }, [language]);
 

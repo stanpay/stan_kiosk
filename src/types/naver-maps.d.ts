@@ -89,6 +89,22 @@ declare namespace naver.maps {
 
   type MapEventListener = unknown;
 
+  const Position: {
+    CENTER: number;
+    TOP_LEFT: number;
+    TOP_CENTER: number;
+    TOP_RIGHT: number;
+    LEFT_CENTER: number;
+    LEFT_TOP: number;
+    LEFT_BOTTOM: number;
+    RIGHT_TOP: number;
+    RIGHT_CENTER: number;
+    RIGHT_BOTTOM: number;
+    BOTTOM_LEFT: number;
+    BOTTOM_CENTER: number;
+    BOTTOM_RIGHT: number;
+  };
+
   namespace Event {
     function addListener(
       target: unknown,

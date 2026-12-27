@@ -19,6 +19,10 @@ export type FaqItem = {
   answersByDistrict?: FaqAnswerByDistrict;
   /** 답변과 함께 매장정보로 이동하는 CTA */
   storesCta?: boolean;
+  /** 남는 답변 영역에 여행자센터 도보 지도를 표시 */
+  centerWalkMap?: boolean;
+  /** 상점가 소개·위치 답변에 지도보기 버튼과 길안내 QR을 표시 */
+  districtWalkMap?: boolean;
 };
 
 export const FAQ_DISTRICTS: FaqDistrict[] = ["칠성로", "중앙지하", "중앙로"];
@@ -66,6 +70,7 @@ export const FAQ_ITEMS: FaqItem[] = [
       ja: "旅行者消費クーポンは、旧市街商店街（七星路・地下商店街・中央路）で即時利用できる国内外観光客向けクーポンで、済州トラベラーセンターで受け取れます。",
       zh: "旅行者消费券面向国内外游客发放，可在原都心商店街（七星路、地下商场、中央路）即时使用，可在济州旅行者中心领取。",
     },
+    centerWalkMap: true,
   },
   {
     id: "g2",
@@ -88,6 +93,7 @@ export const FAQ_ITEMS: FaqItem[] = [
       ja: "済州トラベラーセンターは七星路商店街内、済州市中央路43 1階にあります。",
       zh: "济州旅行者中心位于七星路商店街内，济州市中央路43号1层。",
     },
+    centerWalkMap: true,
   },
   {
     id: "g3",
@@ -171,6 +177,7 @@ export const FAQ_ITEMS: FaqItem[] = [
       zh: "各商店街是什么样的地方？",
     },
     category: "districts",
+    districtWalkMap: true,
     answersByDistrict: {
       칠성로: {
         ko: "제주칠성로상점가는 제주시 구도심 한가운데 있는 패션, 쇼핑거리입니다. 브랜드 의류, 스포츠웨어, 잡화점과 카페가 쭉 이어져 있어서 '제주의 명동'이라고도 불립니다. 거리 곳곳에 카페, 식당, 간단한 분식도 있고, 바로 옆 중앙지하상가, 동문시장, 관덕정, 산지천 산책로까지 이어져 쇼핑하다가 시장 구경이나 산책 코스로 자연스럽게 연결하기 좋습니다.",
@@ -207,6 +214,7 @@ export const FAQ_ITEMS: FaqItem[] = [
       zh: "各商店街在哪里？",
     },
     category: "districts",
+    districtWalkMap: true,
     answersByDistrict: {
       칠성로: {
         ko: "칠성로상점가는 제주시 원도심 쪽, 중앙로와 동문시장 사이의 산지천 근처 관덕로13길 일대에 위치해 있습니다. 동문재래시장이나 흑돼지거리에서 걸어서 5~10분 정도 거리에 있습니다.",

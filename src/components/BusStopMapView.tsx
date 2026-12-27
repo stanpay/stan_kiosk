@@ -29,6 +29,15 @@ import { useNaverMapZoom } from "../hooks/useNaverMapZoom";
 import type { LanguageCode } from "../lib/languages";
 import { loadNaverMaps } from "../lib/naverMaps";
 import {
+  lockNaverMapChrome,
+  naverKioskLogoOptions,
+} from "../lib/naverMapChrome";
+import {
+  buildKioskLocationPin,
+  KIOSK_FACING_CAPTION,
+  setKioskLocationPinLabel,
+} from "../lib/kioskLocationPin";
+import {
   attachShoppingAreaOverlays,
   type ShoppingAreaOverlayHandle,
 } from "../lib/shoppingAreaOverlays";
@@ -315,25 +324,13 @@ function StopDirectionsPopup({
   );
 }
 
-function buildHerePin(label: string) {
-  const root = document.createElement("div");
-  root.style.cssText = "position:absolute;width:0;height:0;pointer-events:none;";
-  const pulse = document.createElement("div");
-  pulse.style.cssText =
-    "position:absolute;width:28px;height:28px;transform:translate(-50%,-50%);border-radius:9999px;background:rgba(34,197,94,.25);";
-  const dot = document.createElement("div");
-  dot.style.cssText =
-    "position:absolute;width:14px;height:14px;transform:translate(-50%,-50%);border-radius:9999px;background:#22c55e;border:2.5px solid #fff;box-shadow:0 1px 4px rgba(0,0,0,.3);";
-  const tag = document.createElement("div");
-  tag.dataset.hereLabel = "1";
-  // 동문시장[북]과 겹치지 않도록 라벨을 점 아래로
-  tag.style.cssText =
-    "position:absolute;transform:translate(-50%,60%);background:#166534;color:#fff;font-size:11px;font-weight:700;padding:3px 7px;border-radius:6px;white-space:nowrap;box-shadow:0 1px 4px rgba(0,0,0,.25);";
-  tag.textContent = label;
-  root.appendChild(pulse);
-  root.appendChild(dot);
-  root.appendChild(tag);
-  return root;
+function buildHerePin(label: string, facingCaption: string) {
+  return buildKioskLocationPin(label, {
+    label,
+    facingCaption,
+    // 정류장 지도는 축소 축척이라 라벨을 점 위에 두어 실제 위치와 떨어지지 않게 한다.
+    labelPlacement: "above",
+  });
 }
 
 /** 택시승차대 — 가로 핀(좌/우)으로 버스 세로 핀과 겹침 방지 */
@@ -513,7 +510,7 @@ function cityTourEtaLine(
   return parts.join(" · ");
 }
 
-/** 시티투어 핀 — 번호 + 이름 + 예정/남은시간 (좌/우 말풍선) */
+/** 시티투어 핀 — 번호 + 이름 + 예정/남은시간 (좌/우/아래 말풍선) */
 function buildCityTourPin(
   stop: CityTourStop,
   label: string,
@@ -524,15 +521,19 @@ function buildCityTourPin(
   const color = CITY_TOUR_PIN_COLOR;
   const selectedColor = "#0f172a";
   const activeColor = selected ? selectedColor : color;
-  const toLeft = (stop.labelSide ?? "left") === "left";
+  const side = stop.labelSide ?? "left";
+  const toLeft = side === "left";
+  const down = side === "down";
   const root = document.createElement("div");
   root.style.cssText = "position:absolute;width:0;height:0;user-select:none;";
 
   const wrapper = document.createElement("div");
-  wrapper.dataset.pinFlip = toLeft ? "left" : "right";
-  wrapper.style.cssText = toLeft
-    ? "position:absolute;top:0;right:0;transform:translateY(-50%);display:flex;flex-direction:row;align-items:center;cursor:pointer;"
-    : "position:absolute;top:0;left:0;transform:translateY(-50%);display:flex;flex-direction:row;align-items:center;cursor:pointer;";
+  wrapper.dataset.pinFlip = down ? "down" : toLeft ? "left" : "right";
+  wrapper.style.cssText = down
+    ? "position:absolute;top:0;left:0;transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;cursor:pointer;"
+    : toLeft
+      ? "position:absolute;top:0;right:0;transform:translateY(-50%);display:flex;flex-direction:row;align-items:center;cursor:pointer;"
+      : "position:absolute;top:0;left:0;transform:translateY(-50%);display:flex;flex-direction:row;align-items:center;cursor:pointer;";
 
   const balloon = document.createElement("div");
   balloon.dataset.pinBalloon = "1";
@@ -571,16 +572,18 @@ function buildCityTourPin(
 
   const tail = document.createElement("div");
   tail.dataset.pinTail = "1";
-  tail.style.cssText = toLeft
-    ? `width:0;height:0;border-top:6px solid transparent;border-bottom:6px solid transparent;border-left:8px solid ${activeColor};`
-    : `width:0;height:0;border-top:6px solid transparent;border-bottom:6px solid transparent;border-right:8px solid ${activeColor};`;
+  tail.style.cssText = down
+    ? `width:0;height:0;border-left:6px solid transparent;border-right:6px solid transparent;border-bottom:8px solid ${activeColor};`
+    : toLeft
+      ? `width:0;height:0;border-top:6px solid transparent;border-bottom:6px solid transparent;border-left:8px solid ${activeColor};`
+      : `width:0;height:0;border-top:6px solid transparent;border-bottom:6px solid transparent;border-right:8px solid ${activeColor};`;
 
-  if (toLeft) {
-    wrapper.appendChild(balloon);
+  if (down || !toLeft) {
     wrapper.appendChild(tail);
+    wrapper.appendChild(balloon);
   } else {
-    wrapper.appendChild(tail);
     wrapper.appendChild(balloon);
+    wrapper.appendChild(tail);
   }
   root.appendChild(wrapper);
   return root;
@@ -720,6 +723,7 @@ export default function BusStopMapView({ active = true }: { active?: boolean }) 
 
   useEffect(() => {
     let cancelled = false;
+    let unlockChrome: (() => void) | null = null;
 
     const run = async () => {
       setStatus("loading");
@@ -761,8 +765,10 @@ export default function BusStopMapView({ active = true }: { active?: boolean }) 
           zoom: BUS_STOP_MAP_ZOOM,
           maxZoom: 21,
           minZoom: 13,
+          ...naverKioskLogoOptions(),
         });
         mapRef.current = map;
+        unlockChrome = lockNaverMapChrome(mapContainerRef.current);
         areaOverlaysRef.current?.clear();
         areaOverlaysRef.current = attachShoppingAreaOverlays(map);
 
@@ -777,7 +783,10 @@ export default function BusStopMapView({ active = true }: { active?: boolean }) 
           zIndex: 100,
           clickable: false,
           icon: {
-            content: buildHerePin(COPY.here[languageRef.current]),
+            content: buildHerePin(
+              COPY.here[languageRef.current],
+              KIOSK_FACING_CAPTION[languageRef.current],
+            ),
             anchor: new naver.maps.Point(0, 0),
           },
         });
@@ -942,6 +951,8 @@ export default function BusStopMapView({ active = true }: { active?: boolean }) 
     void run();
     return () => {
       cancelled = true;
+      unlockChrome?.();
+      unlockChrome = null;
       areaOverlaysRef.current?.clear();
       areaOverlaysRef.current = null;
       markersRef.current.forEach(({ marker }) => {
@@ -962,10 +973,11 @@ export default function BusStopMapView({ active = true }: { active?: boolean }) 
   useEffect(() => {
     const here = myLocationMarkerRef.current?.getIcon()?.content;
     if (here instanceof HTMLElement) {
-      const tag = here.querySelector(
-        "[data-here-label]",
-      ) as HTMLElement | null;
-      if (tag) tag.textContent = COPY.here[language];
+      setKioskLocationPinLabel(
+        here,
+        COPY.here[language],
+        KIOSK_FACING_CAPTION[language],
+      );
     }
     for (const entry of markersRef.current) {
       const content = entry.marker.getIcon()?.content;
