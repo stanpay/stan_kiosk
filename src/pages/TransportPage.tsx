@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import { useLanguage } from "../contexts/LanguageContext";
 import type { LanguageCode } from "../lib/languages";
 import {
@@ -65,9 +66,23 @@ const TAB_ACTIVE_STYLE: Record<TransportTab, string> = {
   taxi: "text-white shadow-sm",
 };
 
+function isTransportTab(value: string | null): value is TransportTab {
+  return TABS.includes(value as TransportTab);
+}
+
 export default function TransportPage({ active = true }: { active?: boolean }) {
   const { language } = useLanguage();
   const [tab, setTab] = useState<TransportTab>("bus");
+  const [searchParams, setSearchParams] = useSearchParams();
+
+  // FAQ 등에서 ?tab=stops 로 들어와도 keep-alive 상태를 해당 탭으로 맞춘다.
+  useEffect(() => {
+    if (!active) return;
+    const tabParam = searchParams.get("tab");
+    if (!isTransportTab(tabParam)) return;
+    setTab(tabParam);
+    setSearchParams({}, { replace: true });
+  }, [active, searchParams, setSearchParams]);
 
   return (
     <section className="flex h-full min-h-0 w-full flex-col gap-[0.35cqh]">

@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import { useSearchParams } from "react-router-dom";
 import QRCode from "qrcode";
 import { useCloseOnIdle } from "../contexts/IdleContext";
 import { useLanguage } from "../contexts/LanguageContext";
@@ -309,6 +310,16 @@ export default function FacilityMapView({
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [kindFilter, setKindFilter] = useState<KindFilter>("all");
+  const [searchParams, setSearchParams] = useSearchParams();
+
+  // FAQ 등에서 ?kind=parking|toilet 로 들어와도 keep-alive 필터를 맞춘다.
+  useEffect(() => {
+    if (!active) return;
+    const kind = searchParams.get("kind");
+    if (kind !== "toilet" && kind !== "parking") return;
+    setKindFilter(kind);
+    setSearchParams({}, { replace: true });
+  }, [active, searchParams, setSearchParams]);
 
   const filtered = useMemo(() => {
     const list =

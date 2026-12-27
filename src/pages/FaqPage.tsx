@@ -195,11 +195,13 @@ export default function FaqPage() {
             <FittingAnswer
               text={districtAnswer}
               storesCta={selected.storesCta}
+              pageCta={selected.pageCta}
               centerWalkMap={selected.centerWalkMap}
               districtWalk={
                 selected.districtWalkMap ? activeDistrict : undefined
               }
               ctaLabel={FAQ_UI.storesCta[language]}
+              pageCtaLabel={selected.pageCta?.label[language]}
             />
           </>
         ) : (
@@ -310,15 +312,19 @@ export default function FaqPage() {
 function FittingAnswer({
   text,
   storesCta,
+  pageCta,
   centerWalkMap,
   districtWalk,
   ctaLabel,
+  pageCtaLabel,
 }: {
   text: string;
   storesCta?: boolean;
+  pageCta?: FaqItem["pageCta"];
   centerWalkMap?: boolean;
   districtWalk?: FaqDistrict;
   ctaLabel: string;
+  pageCtaLabel?: string;
 }) {
   const containerRef = useRef<HTMLDivElement>(null);
   const textWrapRef = useRef<HTMLDivElement>(null);
@@ -349,7 +355,7 @@ function FittingAnswer({
     }
 
     setFontCqh(next);
-  }, [text, storesCta, centerWalkMap, districtWalk]);
+  }, [text, storesCta, pageCta, pageCtaLabel, centerWalkMap, districtWalk]);
 
   return (
     <div
@@ -379,6 +385,15 @@ function FittingAnswer({
           className="mt-[1.4cqh] inline-flex min-h-[4.8cqh] shrink-0 items-center justify-center rounded-[0.7cqw] bg-sky-700 px-[1.6cqw] text-[1.75cqh] font-semibold text-white shadow-sm"
         >
           {ctaLabel}
+        </Link>
+      ) : null}
+
+      {pageCta && pageCtaLabel ? (
+        <Link
+          to={pageCta.to}
+          className="mt-[1.4cqh] inline-flex min-h-[4.8cqh] shrink-0 items-center justify-center rounded-[0.7cqw] bg-sky-700 px-[1.6cqw] text-[1.75cqh] font-semibold text-white shadow-sm"
+        >
+          {pageCtaLabel}
         </Link>
       ) : null}
 

@@ -23,6 +23,11 @@ export type FaqItem = {
   centerWalkMap?: boolean;
   /** 상점가 소개·위치 답변에 지도보기 버튼과 길안내 QR을 표시 */
   districtWalkMap?: boolean;
+  /** 답변 아래 해당 화면으로 이동하는 CTA */
+  pageCta?: {
+    to: string;
+    label: LocalizedText;
+  };
 };
 
 export const FAQ_DISTRICTS: FaqDistrict[] = ["칠성로", "중앙지하", "중앙로"];
@@ -379,6 +384,15 @@ export const FAQ_ITEMS: FaqItem[] = [
         zh: "去中央路商店街可在中央路十字路口、观德亭、西门市场、东门市场下车。途经中央路十字路口的线路有316、325、326-1、332、302、365、370；从济州沿岸客运码头有315、466等。",
       },
     },
+    pageCta: {
+      to: "/transport?tab=stops",
+      label: {
+        ko: "정류장 지도 보기",
+        en: "View stop map",
+        ja: "停留所マップを見る",
+        zh: "查看车站地图",
+      },
+    },
   },
   {
     id: "d-parking",
@@ -415,6 +429,15 @@ export const FAQ_ITEMS: FaqItem[] = [
         zh: "可使用汉吉谷附近的中央路商店街公营停车场，以及观德亭西侧、北水口、东门市场、中央地下商场附近停车场。",
       },
     },
+    pageCta: {
+      to: "/facilities?kind=parking",
+      label: {
+        ko: "주차장 지도 보기",
+        en: "View parking map",
+        ja: "駐車場マップを見る",
+        zh: "查看停车场地图",
+      },
+    },
   },
   {
     id: "d-restroom",
@@ -449,6 +472,15 @@ export const FAQ_ITEMS: FaqItem[] = [
         en: "Use the public restroom beside Jungang-ro Market parking or near the Dongmun Market info center. Public toilets around Gwandeokjeong and Tapdong Square are also nearby.",
         ja: "中央路商店街駐車場横の共用トイレや東門市場案内センター側のトイレが利用できます。観徳亭・塔洞広場周辺の公衆トイレも近いです。",
         zh: "可使用中央路商店街停车场旁的公用洗手间或东门市场问讯处附近洗手间；观德亭、塔洞广场周边公厕也较近。",
+      },
+    },
+    pageCta: {
+      to: "/facilities?kind=toilet",
+      label: {
+        ko: "화장실 지도 보기",
+        en: "View restroom map",
+        ja: "トイレマップを見る",
+        zh: "查看洗手间地图",
       },
     },
   },
